@@ -429,7 +429,7 @@ function renderGantt(all, summary) {
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
-      <div class="g-pct">${g.n ? `<b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
+      <div class="g-pct">${g.status === 'done' ? `<b style="color:#0e7a3a">완료</b>` : g.n ? `<b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
   $('#gantt').onclick = e => {
     const r = e.target.closest('[data-g]'); if (r) { const g = all.find(x => x.gid === r.dataset.g); fold[g.gid] = !g.open; return render() }
     const k = e.target.closest('[data-k]'); if (k) openDetail(k.dataset.k);
