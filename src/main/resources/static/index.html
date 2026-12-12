@@ -77,7 +77,14 @@ dialog::backdrop{background:#0005}
     <div id="unmatched"></div>
   </div>
   <div class="box">
-    <h3 style="margin-top:0">3. 진행상황 초기화</h3>
+    <h3 style="margin-top:0">3. 작업 상태 수정</h3>
+    <p style="color:#6b7488;margin:0 0 6px">작업을 찾아 클릭하면 상태를 직접 바꾸거나 잘못 반영된 이력을 지울 수 있습니다.</p>
+    <div class="row"><input id="edQ" placeholder="시나리오ID · 담당팀 · 보고자 · 작업 검색" style="width:320px">
+      <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="issue">이슈</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
+    <div id="edList" class="scroll" style="max-height:40vh;margin-top:8px"></div>
+  </div>
+  <div class="box">
+    <h3 style="margin-top:0">4. 진행상황 초기화</h3>
     <p style="color:#6b7488;margin:0 0 8px">반영된 진행 이력을 모두 지우고 모든 작업을 대기 상태로 되돌립니다. 시나리오는 그대로 유지됩니다.</p>
     <div class="row"><button id="resetEv" style="color:#dc2626;border-color:#dc2626">진행상황 처음으로 되돌리기</button><button id="export">진행현황 CSV 내보내기</button></div>
   </div>
@@ -295,7 +302,7 @@ function render() {
   $('#board').hidden = admin; $('#admin').hidden = !admin;
   $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
   $('#meta').textContent = META.file ? `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
-  if (admin) return;
+  if (admin) return renderEdit();
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
   const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
   renderGantt(buildTree(D), `작업 ${T.length ? Math.round(done / T.length * 100) : 0}% (${done}/${T.length})`);
@@ -373,21 +380,28 @@ function renderGantt(G, summary) {
 }
 const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
 
-function openDetail(key) {
+function renderEdit() {
+  const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
+  const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
+  $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th><th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
+    ${L.slice(0, 200).map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td><td>${esc(d.level)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.start)}~${hm(d.end)}</td><td>${d.ev.length}</td></tr>`).join('')}</table>
+    ${L.length > 200 ? `<div style="color:#6b7488">${L.length}건 중 200건만 표시 — 검색으로 좁히세요.</div>` : ''}`;
+}
+function openDetail(key, edit) {
   const d = derive().find(x => x.key === key); if (!d) return;
   $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id)} ${tag(d)}</h3>
     <div>${esc(d.task)}</div><div class="m" style="color:#5b6478;margin:4px 0 10px">${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
     계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
-    <div class="row">수동 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>
+    ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
-    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span><button data-del="${e.id}">삭제</button></div>`).join('') || '없음'}`;
+    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span>${edit ? `<button data-del="${e.id}">삭제</button>` : ''}</div>`).join('') || '없음'}`;
   $('#dlgBody').onclick = async ev => {
-    const b = ev.target.closest('button'); if (!b) return;
+    const b = ev.target.closest('button'); if (!b || !edit) return;
     if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
     else if (b.dataset.del) setState(await api('/api/events/delete', [+b.dataset.del])); else return;
-    openDetail(key);
+    openDetail(key, true);
   };
   if (!$('#dlg').open) $('#dlg').showModal();
 }
@@ -404,6 +418,8 @@ $('#apply').onclick = async () => {
   if (added) $('#chat').value = '';
 };
 $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
+$('#edList').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k, true) };
+$('#edQ').oninput = $('#edF').onchange = renderEdit;
 
 function showDraft(rows, file, sheet) {
   try {
