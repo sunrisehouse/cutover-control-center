@@ -1,0 +1,15 @@
+# DB 연결정보 — 이 파일만 바꾸면 됩니다 (jar 를 실행하는 폴더에 두세요).
+# 지금 값은 임시값입니다. 실제 ALM DB 정보로 바꾸고, JDBC 드라이버를 build.gradle 에 추가하세요.
+# 실제 비밀번호를 넣은 뒤에는 이 파일을 커밋하지 마세요.
+
+datasource:
+  alm:
+    url: jdbc:h2:mem:alm            # 예) jdbc:oracle:thin:@host:1521/SERVICE
+    username: sa
+    password: ""
+    # driver-class-name: oracle.jdbc.OracleDriver
+
+# 이 서비스 DB 위치를 바꾸려면:
+# spring:
+#   datasource:
+#     url: jdbc:h2:file:D:/cutover/data/cutover

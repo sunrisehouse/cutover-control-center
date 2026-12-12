@@ -2,8 +2,11 @@ server:
   port: 8080
 
 spring:
+  config:
+    # DB 연결정보는 실행 폴더의 db.yml 에서 덮어씀 (없으면 아래 임시값 사용)
+    import: optional:file:./db.yml
   datasource:
-    # H2 file mode: data is kept in ./data/cutover.mv.db across restarts
+    # this app's DB (H2 file): ./data/cutover.mv.db
     url: jdbc:h2:file:./data/cutover
     username: sa
     password: ""
@@ -11,13 +14,12 @@ spring:
     init:
       mode: always
 
-# ALM DB (only created when url is set). Add the JDBC driver to build.gradle (runtimeOnly ...).
-# datasource:
-#   alm:
-#     url: jdbc:oracle:thin:@host:1521/SERVICE
-#     username: user
-#     password: pass
-#     driver-class-name: oracle.jdbc.OracleDriver
+# ALM DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
+datasource:
+  alm:
+    url: jdbc:h2:mem:alm
+    username: sa
+    password: ""
 
 # logging:
 #   file:

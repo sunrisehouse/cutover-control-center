@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 /**
  * DataSources.
  * - spring.datasource : this app's own H2 DB (primary; used by BoardRepository, @Transactional)
- * - datasource.alm    : ALM DB, created only when datasource.alm.url is set in application.yml.
+ * - datasource.alm    : ALM DB (connection info in ./db.yml; temporary H2 memory DB until replaced).
  *                       Inject with @Qualifier("almJdbcTemplate") or @Qualifier("almDataSource").
  * To add another DB, copy the three alm methods and change "alm" to the new name.
  */
