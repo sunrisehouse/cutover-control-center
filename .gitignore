@@ -1,3 +1,2 @@
-cutover.mv.db
-cutover.trace.db
-*.jar
+target/
+data/

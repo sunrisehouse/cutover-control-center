@@ -92,15 +92,15 @@ const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
 let S = [], E = [], META = {}, VER = null;
 let draft = null, book = null;
-/* ---------- 서버(Server.java) 연동 ---------- */
+/* ---------- 서버(Spring Boot) 연동 ---------- */
 const api = async (path, body) => {
-  const r = await fetch(path, body == null ? {} : { method: 'POST', body });
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw Error('서버 오류 ' + r.status + ' ' + await r.text());
   return r.json();
 };
 const setState = st => { VER = st.ver; S = st.data?.scenario || []; META = st.data?.meta || {}; E = st.events; render(); return st };
 const refresh = () => api('/api/state').then(setState);
-const sendEvents = list => api('/api/events', list.map(e => [e.k, e.s, Math.round(e.t), e.src, e.txt].map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n')).then(setState);
+const sendEvents = list => api('/api/events', list.map(e => ({ k: e.k, s: e.s, t: Math.round(e.t), txt: e.txt, src: e.src }))).then(setState);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { if (t == null) return ''; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
@@ -376,7 +376,7 @@ function openDetail(key) {
   $('#dlgBody').onclick = async ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
-    else if (b.dataset.del) setState(await api('/api/events/delete', b.dataset.del)); else return;
+    else if (b.dataset.del) setState(await api('/api/events/delete', [+b.dataset.del])); else return;
     openDetail(key);
   };
   if (!$('#dlg').open) $('#dlg').showModal();
@@ -422,11 +422,11 @@ $('#save').onclick = async () => {
   if (!draft) return;
   const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k));
   if (S.length && !confirm(`기존 시나리오를 교체합니다.${orphan.length ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan.length}건은 삭제됩니다.` : ''}`)) return;
-  if (orphan.length) await api('/api/events/delete', orphan.map(e => e.id).join(','));
-  await api('/api/scenario', JSON.stringify({ scenario: draft.list, meta: { file: draft.file, sheet: draft.sheet, at: Date.now() } })).then(setState);
+  if (orphan.length) await api('/api/events/delete', orphan.map(e => e.id));
+  await api('/api/scenario', { scenario: draft.list, meta: { file: draft.file, sheet: draft.sheet, at: Date.now() } }).then(setState);
   alert(`${S.length}건 저장되었습니다.`); location.hash = '';
 };
-$('#resetEv').onclick = async () => { if (confirm('진행 이력을 모두 삭제합니다.')) setState(await api('/api/events/reset', '')) };
+$('#resetEv').onclick = async () => { if (confirm('진행 이력을 모두 삭제합니다.')) setState(await api('/api/events/reset', {})) };
 $('#export').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const csv = [['상태', '지연', '시나리오ID', '담당팀', '보고자', '확인자', '작업내용', '계획시작', '계획종료', '실제시작', '실제완료', '지연(분)']]
@@ -441,7 +441,7 @@ setInterval(() => api('/api/ver').then(r => { if (r.ver !== VER) return refresh(
 setInterval(() => { if (!$('#dlg').open && !$('#chatDlg').open) render() }, 30000);
 addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();
-refresh().catch(() => { $('#gantt').innerHTML = '<b style="color:#dc2626">서버에 연결할 수 없습니다.</b> Server.java를 실행한 뒤 http://서버주소:8080 으로 접속하세요.' });
+refresh().catch(() => { $('#gantt').innerHTML = '<b style="color:#dc2626">서버에 연결할 수 없습니다.</b> 서버(cutover-control-center jar)를 실행한 뒤 http://서버주소:8080 으로 접속하세요.' });
 </script>
 </body>
 </html>

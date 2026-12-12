@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS kv (
+    k VARCHAR(50) PRIMARY KEY,
+    v CLOB
+);
+CREATE TABLE IF NOT EXISTS events (
+    id  BIGINT AUTO_INCREMENT PRIMARY KEY,
+    k   VARCHAR(1000) NOT NULL,
+    s   VARCHAR(10)   NOT NULL,
+    t   BIGINT        NOT NULL,
+    txt VARCHAR(4000),
+    src VARCHAR(20),
+    UNIQUE (k, s, t)
+);
