@@ -28,6 +28,7 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
 .g-row.sub{height:28px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
 .seg{margin-left:12px;display:inline-flex;border:1px solid #c9d0dc;border-radius:6px;overflow:hidden;vertical-align:middle}.seg button{border:0;border-radius:0;padding:3px 10px;background:#fff;color:#5b6478;font-weight:normal;cursor:pointer}.seg button.on{background:#2f6fed;color:#fff}
+.sum{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.sum button{padding:4px 12px;border-radius:14px}.sum button.on{border-color:#2f6fed;box-shadow:0 0 0 1px #2f6fed inset}.sum-x{margin-left:8px;color:#5b6478}
 .g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
 .g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
@@ -67,6 +68,7 @@ dialog::backdrop{background:#0005}
       <select id="rpL"><option value="">전체</option><option value="1">Level 1</option><option value="12">Level 1 · 2</option><option value="0">작업만</option></select>
       <select id="rpF"><option value="">전체 상태</option><option value="done">완료</option><option value="run">진행</option><option value="issue">이슈</option><option value="wait">대기</option></select>
       <button id="rpCsv">CSV 내보내기</button></div>
+    <div id="rpSum" class="sum"></div>
     <div class="scroll" id="rpList"></div></div>
 </main>
 
@@ -459,15 +461,19 @@ function reportRows() {
 const dur = (a, b) => a == null || b == null ? '' : (m => (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + pad(Math.abs(m) % 60))(Math.round((b - a) / 6e4));
 const gap = (plan, act) => plan == null || act == null ? null : Math.round((act - plan) / 6e4);
 const gapTd = m => `<td style="text-align:right;color:${m > 0 ? '#dc2626' : m < 0 ? '#0e7a3a' : ''}">${m == null ? '' : (m > 0 ? '+' : '') + m}</td>`;
-function filteredReport() {
+function filteredReport(anyStatus) {
   const v = id => $(id).value.trim().toLowerCase(), has = (x, q) => !q || String(x ?? '').toLowerCase().includes(q);
   const q = v('#rpQ'), t = v('#rpT'), rp = v('#rpR'), c = v('#rpC'), L = $('#rpL').value, f = $('#rpF').value;
   return reportRows().filter(r => (L === '' || (L === '1' ? r.lv === 1 : L === '12' ? r.lv === 1 || r.lv === 2 : !r.lv))
-    && (!f || r.status === f) && has([r.id, r.task].join(' '), q) && has(r.team, t) && has(r.rep, rp) && has(r.chk, c));
+    && (anyStatus || !f || r.status === f) && has([r.id, r.task].join(' '), q) && has(r.team, t) && has(r.rep, rp) && has(r.chk, c));
 }
 function renderReport() {
   if (!S.length) { $('#rpList').innerHTML = '시나리오가 없습니다.'; return }
-  const R = filteredReport();
+  const B = filteredReport(true), f = $('#rpF').value, R = f ? B.filter(r => r.status === f) : B, c = st => B.filter(r => r.status === st).length;
+  const chip = (v, label, n, col) => `<button data-st="${v}" class="${f === v ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${n}</b></button>`;
+  $('#rpSum').innerHTML = chip('', '전체', B.length, '#1d2433') + chip('done', '완료', c('done'), '#0e7a3a') + chip('issue', '이슈', c('issue'), '#dc2626')
+    + chip('run', '진행', c('run'), '#2f6fed') + chip('wait', '대기', c('wait'), '#6b7488')
+    + `<span class="sum-x">지연 <b>${B.filter(r => r.late).length}</b> · 완료율 <b>${B.length ? Math.round(c('done') / B.length * 100) : 0}%</b></span>`;
   $('#rpList').innerHTML = `<table><tr><th>Level</th><th>시나리오ID / 단계</th><th>작업 내용</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 종료</th>
     <th>계획 소요</th><th>실제 소요</th><th>시작 차이(분)</th><th>종료 차이(분)</th><th>상태</th></tr>
     ${R.map(r => `<tr data-k="${esc(r.key)}" style="cursor:pointer;${r.lv === 1 ? 'background:#eef2fb;font-weight:bold' : r.lv === 2 ? 'background:#f7f9fd;font-weight:bold' : ''}">
@@ -477,6 +483,7 @@ function renderReport() {
     ${R.length ? '' : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 항목이 없습니다.</div>'}`;
 }
 $('#rpQ').oninput = $('#rpT').oninput = $('#rpR').oninput = $('#rpC').oninput = $('#rpL').onchange = $('#rpF').onchange = renderReport;
+$('#rpSum').onclick = e => { const b = e.target.closest('[data-st]'); if (b) { $('#rpF').value = b.dataset.st; renderReport() } };
 $('#rpList').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (tr) openDetail(tr.dataset.k) };
 $('#rpCsv').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
