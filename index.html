@@ -90,10 +90,17 @@ dialog::backdrop{background:#0005}
 <script>
 const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
-let S = load('ccc.scenario', []), E = load('ccc.events', []), META = load('ccc.meta', {});
+let S = [], E = [], META = {}, VER = null;
 let draft = null, book = null;
-const persist = () => { localStorage.setItem('ccc.scenario', JSON.stringify(S)); localStorage.setItem('ccc.events', JSON.stringify(E)); localStorage.setItem('ccc.meta', JSON.stringify(META)) };
+/* ---------- 서버(Server.java) 연동 ---------- */
+const api = async (path, body) => {
+  const r = await fetch(path, body == null ? {} : { method: 'POST', body });
+  if (!r.ok) throw Error('서버 오류 ' + r.status + ' ' + await r.text());
+  return r.json();
+};
+const setState = st => { VER = st.ver; S = st.data?.scenario || []; META = st.data?.meta || {}; E = st.events; render(); return st };
+const refresh = () => api('/api/state').then(setState);
+const sendEvents = list => api('/api/events', list.map(e => [e.k, e.s, Math.round(e.t), e.src, e.txt].map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n')).then(setState);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { if (t == null) return ''; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
@@ -365,29 +372,26 @@ function openDetail(key) {
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
-    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span><button data-del="${e.i}">삭제</button></div>`).join('') || '없음'}`;
-  $('#dlgBody').onclick = ev => {
+    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span><button data-del="${e.id}">삭제</button></div>`).join('') || '없음'}`;
+  $('#dlgBody').onclick = async ev => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.set) E.push({ k: key, s: b.dataset.set, t: Date.now(), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' });
-    else if (b.dataset.del) E.splice(+b.dataset.del, 1); else return;
-    persist(); render(); openDetail(key);
+    if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
+    else if (b.dataset.del) setState(await api('/api/events/delete', b.dataset.del)); else return;
+    openDetail(key);
   };
   if (!$('#dlg').open) $('#dlg').showModal();
 }
 
 /* ---------- 이벤트 ---------- */
-$('#apply').onclick = () => {
+$('#apply').onclick = async () => {
   if (!S.length) return alert('시나리오가 없습니다. 관리자 페이지에서 업로드하세요.');
   const { ev, bad } = parseChat($('#chat').value);
-  const have = new Set(E.map(e => e.k + e.s + e.t));
-  const add = ev.filter(e => !have.has(e.k + e.s + e.t) && have.add(e.k + e.s + e.t));
-  E.push(...add); persist();
-  $('#result').textContent = `반영 ${add.length}건 · 중복 ${ev.length - add.length}건 · 미처리 ${bad.length}건`;
-  const D = derive(), keys = new Set(add.filter(e => e.s !== 'wait').map(e => e.k));
+  const { added } = await sendEvents(ev);
+  $('#result').textContent = `반영 ${added}건 · 중복 ${ev.length - added}건 · 미처리 ${bad.length}건`;
+  const D = derive(), keys = new Set(ev.filter(e => e.s !== 'wait').map(e => e.k));
   const warn = D.filter(d => keys.has(d.key) && d.viol).map(d => `⚠ 선행위반: ${d.id} (${d.team} ${d.rep}) 착수 시점에 선행 미완료 ${d.viol.length}건 — ${d.viol.slice(0, 3).map(p => p.id).join(', ')}${d.viol.length > 3 ? ' 외' : ''}`);
   $('#unmatched').innerHTML = warn.map(w => `<b style="color:#dc2626">${esc(w)}</b>`).concat(bad.map(esc)).join('\n');
-  if (add.length) $('#chat').value = '';
-  render();
+  if (added) $('#chat').value = '';
 };
 $('#openChat').onclick = () => { $('#result').textContent = $('#unmatched').textContent = ''; chatDlg.showModal(); $('#chat').focus() };
 $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
@@ -414,14 +418,15 @@ $('#file').onchange = async e => {
 };
 $('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
 $('#parseTsv').onclick = () => showDraft(readTsv($('#tsv').value), '붙여넣기', '-');
-$('#save').onclick = () => {
+$('#save').onclick = async () => {
   if (!draft) return;
-  const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k)).length;
-  if (S.length && !confirm(`기존 시나리오를 교체합니다.${orphan ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan}건은 삭제됩니다.` : ''}`)) return;
-  S = draft.list; E = E.filter(e => keys.has(e.k)); META = { file: draft.file, sheet: draft.sheet, at: Date.now() };
-  persist(); alert(`${S.length}건 저장되었습니다.`); location.hash = '';
+  const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k));
+  if (S.length && !confirm(`기존 시나리오를 교체합니다.${orphan.length ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan.length}건은 삭제됩니다.` : ''}`)) return;
+  if (orphan.length) await api('/api/events/delete', orphan.map(e => e.id).join(','));
+  await api('/api/scenario', JSON.stringify({ scenario: draft.list, meta: { file: draft.file, sheet: draft.sheet, at: Date.now() } })).then(setState);
+  alert(`${S.length}건 저장되었습니다.`); location.hash = '';
 };
-$('#resetEv').onclick = () => { if (confirm('진행 이력을 모두 삭제합니다.')) { E = []; persist(); render() } };
+$('#resetEv').onclick = async () => { if (confirm('진행 이력을 모두 삭제합니다.')) setState(await api('/api/events/reset', '')) };
 $('#export').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const csv = [['상태', '지연', '시나리오ID', '담당팀', '보고자', '확인자', '작업내용', '계획시작', '계획종료', '실제시작', '실제완료', '지연(분)']]
@@ -431,9 +436,12 @@ $('#export').onclick = () => {
   a.download = '이행진행현황_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
 };
 addEventListener('hashchange', render);
-addEventListener('storage', () => { S = load('ccc.scenario', []); E = load('ccc.events', []); META = load('ccc.meta', {}); render() });
+// 다른 사람이 반영한 내용을 5초마다 확인
+setInterval(() => api('/api/ver').then(r => { if (r.ver !== VER) return refresh() }).catch(() => {}), 5000);
 setInterval(() => { if (!$('#dlg').open && !$('#chatDlg').open) render() }, 30000);
+addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();
+refresh().catch(() => { $('#gantt').innerHTML = '<b style="color:#dc2626">서버에 연결할 수 없습니다.</b> Server.java를 실행한 뒤 http://서버주소:8080 으로 접속하세요.' });
 </script>
 </body>
 </html>
