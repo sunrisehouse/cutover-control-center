@@ -27,6 +27,7 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-plan{position:absolute;top:7px;height:10px;background:#dfe3ea;border-radius:4px;min-width:3px}
 .g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
 .g-row.sub{height:28px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
+.seg{margin-left:12px;display:inline-flex;border:1px solid #c9d0dc;border-radius:6px;overflow:hidden;vertical-align:middle}.seg button{border:0;border-radius:0;padding:3px 10px;background:#fff;color:#5b6478;font-weight:normal;cursor:pointer}.seg button.on{background:#2f6fed;color:#fff}
 .g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
 .g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
@@ -105,7 +106,7 @@ dialog::backdrop{background:#0005}
 const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
 let S = [], E = [], META = {}, VER = null;
-let draft = null, book = null; const fold = {}; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
+let draft = null, book = null; const fold = {}; let gview = localStorage.getItem('gview') || 'all'; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
 /* ---------- 서버(Spring Boot) 연동 ---------- */
 const api = async (path, body) => {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -402,16 +403,19 @@ function node(hs, items, depth) {
   return g;
 }
 function renderGantt(all, summary) {
-  const G = [];
+  const G = [], live = g => g.status === 'run' || g.status === 'issue';
   let open = true, parent = null;
-  for (const g of all) {
+  if (gview === 'run') for (const g of all) { if (live(g)) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
+  else for (const g of all) {
     if (g.depth === 0) {
       parent = all[all.indexOf(g) + 1]?.depth === 1 ? g : null;
       g.kids = 0; open = fold[g.gid] ?? (g.status === 'run' || g.status === 'issue'); g.open = open; G.push(g);
     } else { if (parent) parent.kids++; if (open) G.push(g) }
   }
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
-  if (!ts.length) { $('#gantt').innerHTML = '<b>단계별 진행</b><div style="color:#6b7488">계획 시각이 없어 그래프를 그릴 수 없습니다.</div>'; return }
+  const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  const bindSel = () => $('#gantt').querySelectorAll('.seg button').forEach(b => b.onclick = e => { e.stopPropagation(); gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
+  if (!ts.length) { $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행</b>${sel}</div><div style="color:#6b7488;margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
   const showNow = true; t0 = Math.min(t0, now); t1 = Math.max(t1, now); // 현재 시각은 항상 범위에 포함
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
@@ -420,7 +424,7 @@ function renderGantt(all, summary) {
   const color = g => g.late && g.status !== 'issue' ? '#f59e0b' : { done: '#16a34a', run: '#2f6fed', issue: '#dc2626', wait: '#a0a8b8' }[g.status];
   const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
-  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span></b>
+  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span> ${sel}</b>
     <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk"><span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span></div><div class="g-pct"></div></div>
@@ -430,6 +434,7 @@ function renderGantt(all, summary) {
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
       <div class="g-pct">${g.status === 'done' ? `<b style="color:#0e7a3a">완료</b>` : g.n ? `<b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
+  bindSel();
   $('#gantt').onclick = e => {
     const r = e.target.closest('[data-g]'); if (r) { const g = all.find(x => x.gid === r.dataset.g); fold[g.gid] = !g.open; return render() }
     const k = e.target.closest('[data-k]'); if (k) openDetail(k.dataset.k);
