@@ -1,0 +1,31 @@
+// 상황판 모듈 (Spring Boot 앱). 다른 멀티모듈 프로젝트에 이 폴더째 넣고 settings.gradle 에 include 'cutover' 하면 됩니다.
+buildscript {
+    repositories {
+        def nexus = findProperty('NEXUS_URL')
+        if (nexus) maven { url = nexus } else mavenCentral()
+    }
+    dependencies {
+        classpath 'org.springframework.boot:spring-boot-gradle-plugin:3.5.13'
+    }
+}
+
+apply plugin: 'java'
+apply plugin: 'org.springframework.boot'
+
+group = 'com.cutover'
+version = '1.0.0'
+
+dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'com.h2database:h2'
+
+    // ALM 조회 모듈을 같은 프로젝트에서 쓸 때 예) implementation project(':alm-core')
+    // ALM DB JDBC 드라이버 예) runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17   // runs on JDK 17+, builds with any JDK 17+
+}

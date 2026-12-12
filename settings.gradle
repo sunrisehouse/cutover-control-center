@@ -1,19 +1,5 @@
-// NEXUS_URL (gradle.properties) 이 있으면 플러그인·라이브러리를 모두 그 저장소에서만 받음 (폐쇄망)
-// 없으면 인터넷(Maven Central, Gradle Plugin Portal) 사용
-pluginManagement {
-    def nexus = settings.providers.gradleProperty('NEXUS_URL').orNull
-    repositories {
-        if (nexus) maven { url = nexus } else gradlePluginPortal()
-    }
-    // 플러그인 marker 대신 spring-boot-gradle-plugin jar 를 직접 받음 (Nexus 에 marker 가 없어도 됨)
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == 'org.springframework.boot')
-                useModule("org.springframework.boot:spring-boot-gradle-plugin:${requested.version}")
-        }
-    }
-}
-
+// NEXUS_URL (gradle.properties) 이 있으면 라이브러리를 그 저장소에서만 받음 (폐쇄망)
+// 없으면 인터넷(Maven Central) 사용
 def nexus = providers.gradleProperty('NEXUS_URL').orNull
 dependencyResolutionManagement {
     repositories {
@@ -22,3 +8,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = 'cutover-control-center'
+include 'cutover'
