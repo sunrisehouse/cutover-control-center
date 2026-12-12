@@ -26,7 +26,7 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-trk{position:relative;flex:1;height:100%}
 .g-plan{position:absolute;top:7px;height:10px;background:#dfe3ea;border-radius:4px;min-width:3px}
 .g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
-.g-row.sub{height:26px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
+.g-row.sub{height:28px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
 .g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
 .g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
@@ -91,7 +91,7 @@ const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 let S = load('ccc.scenario', []), E = load('ccc.events', []), META = load('ccc.meta', {});
-let draft = null, book = null; const openG = new Set();
+let draft = null, book = null;
 const persist = () => { localStorage.setItem('ccc.scenario', JSON.stringify(S)); localStorage.setItem('ccc.events', JSON.stringify(E)); localStorage.setItem('ccc.meta', JSON.stringify(META)) };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -283,9 +283,9 @@ function render() {
   $('#meta').textContent = META.file ? `${META.file} · ${META.sheet} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return;
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
-  const D = derive(), done = D.filter(d => d.status === 'done').length, now = Date.now();
-  renderGantt(groupStages(D), `전체 ${Math.round(done / D.length * 100)}% (${done}/${D.length})`);
-  const R = D.filter(d => d.status === 'run' || d.status === 'issue').sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
+  const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
+  renderGantt(buildTree(D), `작업 ${T.length ? Math.round(done / T.length * 100) : 0}% (${done}/${T.length})`);
+  const R = T.filter(d => d.status === 'run' || d.status === 'issue').sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
   $('#running').innerHTML = `<b>진행 중 작업 (${R.length})</b>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
     <tr><th>상태</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>시작</th><th>계획 종료</th><th>남은 시간</th></tr>
     ${R.map(d => { const left = d.end != null ? Math.round((d.end - now) / 6e4) : null; return `<tr data-k="${esc(d.key)}" style="cursor:pointer">
@@ -293,62 +293,65 @@ function render() {
       <td style="color:${left < 0 ? '#dc2626' : ''}">${left == null ? '' : left < 0 ? -left + '분 초과' : left + '분'}</td></tr>` }).join('')}</table></div>`
     : '<div style="color:#6b7488;margin-top:6px">진행 중인 작업이 없습니다.</div>');
 }
-function renderGantt(stages, summary) {
-  const lv2 = stages.filter(g => g.head && g.head.level.replace(/\.0$/, '') === '2');
-  const G = (lv2.length ? lv2 : stages).map(g => {
-    return g;
-  });
-  const ts = G.flatMap(g => [g.start, g.end, g.as, g.status === 'done' ? g.ae : null]).filter(t => t != null);
-  if (!ts.length) { $('#gantt').innerHTML = '<b>단계별 진행 (Level 2)</b><div style="color:#6b7488">계획 시각이 없어 그래프를 그릴 수 없습니다.</div>'; return }
+/* ---------- Level 1·2 계층 ---------- */
+const lvOf = d => +(String(d.level ?? '').match(/\d+/) || [0])[0];
+// p가 id의 상위 ID인지: SMain-MIG08 → SMain-MIG08-T03-1, SMain-MIG → SMain-MIG08 (MIG1 → MIG10은 아님)
+const under = (p, id) => id !== p && id.startsWith(p) && (/[-_. ]/.test(id[p.length]) || (/\d/.test(id[p.length]) && /\D$/.test(p)));
+function buildTree(D) {
+  const leaves = D.filter(d => !lvOf(d)), heads = D.filter(d => lvOf(d) === 1 || lvOf(d) === 2);
+  if (!heads.length) { // Level 표시가 없으면 ID 앞부분(-T.. 제외)으로 묶음
+    const m = new Map(); leaves.forEach(d => { m.has(d.stage) || m.set(d.stage, []); m.get(d.stage).push(d) });
+    return [...m].map(([id, L]) => node({ id, task: '', status: 'wait', ev: [] }, L, 0)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  }
+  const idx = new Map(D.map((d, i) => [d, i]));
+  const byOrder = (h, pool) => { // 접두어로 못 찾으면 다음 Level 1 행 전까지의 행 순서로
+    const i = idx.get(h), next = D.findIndex((d, j) => j > i && lvOf(d) === 1);
+    return pool.filter(d => idx.get(d) > i && (next < 0 || idx.get(d) < next));
+  };
+  const lv1 = heads.filter(h => lvOf(h) === 1), lv2 = heads.filter(h => lvOf(h) === 2), used = new Set(), out = [];
+  const leavesOf2 = h => leaves.filter(d => under(h.id, d.id));
+  for (const h of lv1) {
+    let kids = lv2.filter(c => under(h.id, c.id)); if (!kids.length) kids = byOrder(h, lv2);
+    kids.forEach(c => used.add(c));
+    let L = leaves.filter(d => under(h.id, d.id)); if (!L.length) L = byOrder(h, leaves);
+    L = [...new Set(L.concat(kids.flatMap(leavesOf2)))];
+    out.push([node(h, L, 0), kids.map(c => node(c, leavesOf2(c), 1)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0))]);
+  }
+  lv2.filter(c => !used.has(c)).forEach(c => out.push([node(c, leavesOf2(c), 0), []]));
+  return out.sort((a, b) => (a[0].start ?? 0) - (b[0].start ?? 0)).flatMap(([g, kids]) => [g, ...kids]);
+}
+function node(h, items, depth) {
+  const now = Date.now(), all = items.concat(h), g = { id: h.id, key: h.key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
+  const pick = (f, k) => { const v = f(...all.map(d => d[k] ?? (f === Math.min ? Infinity : -Infinity))); return isFinite(v) ? v : null };
+  g.start = pick(Math.min, 'start'); g.end = pick(Math.max, 'end'); g.as = pick(Math.min, 'as');
+  const lastEv = Math.max(...all.map(d => d.ev.at(-1)?.t ?? -Infinity));
+  g.status = (g.n && g.done === g.n) || h.status === 'done' ? 'done' : all.some(d => d.status === 'issue') ? 'issue' : g.as != null ? 'run' : 'wait';
+  g.ae = g.status === 'done' ? pick(Math.max, 'ad') ?? lastEv : g.as != null ? (now > g.as ? now : lastEv) : null;
+  g.late = g.status !== 'done' && g.end != null && now > g.end;
+  return g;
+}
+function renderGantt(G, summary) {
+  const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
+  if (!ts.length) { $('#gantt').innerHTML = '<b>단계별 진행</b><div style="color:#6b7488">계획 시각이 없어 그래프를 그릴 수 없습니다.</div>'; return }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
   const showNow = now > t0 - 72e5 && now < t1 + 72e5;
   if (showNow) { t0 = Math.min(t0, now); t1 = Math.max(t1, now) }
-  if (G.some(g => g.ae != null)) t1 = Math.max(t1, ...G.map(g => g.ae ?? -Infinity));
-  t0 = Math.min(t0, ...G.flatMap(g => g.items.map(d => d.as ?? Infinity)));
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
   const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360].find(s => span / s <= 10) || 720;
   const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
   const color = g => g.late && g.status !== 'issue' ? '#f59e0b' : { done: '#16a34a', run: '#2f6fed', issue: '#dc2626', wait: '#a0a8b8' }[g.status];
   const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
-  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span></b>
+  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span></b>
     <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
-    ${G.map(g => `<div class="g-row" data-g="${esc(g.id)}" style="cursor:pointer" title="${esc(g.id)} ${esc(g.head?.task || '')}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
-      <div class="g-lab">${openG.has(g.id) ? '▾' : '▸'} <b>${esc(g.id)}</b> ${g.conc > 1 ? `<span class="tag" style="background:#6b7488">병렬 ${g.conc}</span> ` : ''}<small>${esc(g.head?.task || '')}</small></div>
+    ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
+      <div class="g-lab">${g.depth ? '　' : ''}<b>${esc(g.id)}</b> <small>${esc(g.task)}</small></div>
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
-      <div class="g-pct"><b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}</div></div>
-      ${openG.has(g.id) ? g.items.map(d => { const ae = d.ad ?? (d.as != null ? (now > d.as ? now : d.ev.at(-1).t) : null); return `<div class="g-row sub" data-k="${esc(d.key)}" title="${esc(d.id)} ${esc(d.team)} ${esc(d.rep)}&#10;${esc(d.task)}&#10;계획 ${hm(d.start)}~${hm(d.end)}&#10;실제 ${d.as ? hm(d.as) + '~' + (d.ad ? hm(d.ad) : '진행중') : '미착수'}">
-        <div class="g-lab">　${esc(d.id.replace(g.id, '') || d.id)} <small>${esc(d.team.replace(/.*\((.*)\)/, '$1'))} · ${esc(d.rep)}</small></div>
-        <div class="g-trk">${grid}${d.start != null ? `<div class="g-plan" style="left:${x(d.start)};width:${w(d.start, d.end ?? d.start)}"></div>` : ''}
-          ${d.as != null ? `<div class="g-act" style="left:${x(d.as)};width:${w(d.as, ae)};background:${color(d)}"></div>` : ''}</div>
-        <div class="g-pct">${d.viol ? '<b style="color:#dc2626">선행위반</b>' : ST[d.status]}</div></div>` }).join('') : ''}`).join('')}</div>`;
-  $('#gantt').onclick = e => { const k = e.target.closest('[data-k]'); if (k) return openDetail(k.dataset.k);
-    const r = e.target.closest('[data-g]'); if (!r) return; openG.has(r.dataset.g) ? openG.delete(r.dataset.g) : openG.add(r.dataset.g); render() };
-}
-function groupStages(D) {
-  const m = new Map();
-  for (const d of D) { if (!m.has(d.stage)) m.set(d.stage, { id: d.stage, items: [], head: null }); const g = m.get(d.stage); d.id === d.stage ? (g.head = d) : g.items.push(d) }
-  return [...m.values()].map(g => {
-    if (!g.items.length && g.head) g.items.push(g.head);
-    const ts = g.items.concat(g.head || []);
-    g.start = Math.min(...ts.map(d => d.start ?? Infinity)); g.end = Math.max(...ts.map(d => d.end ?? -Infinity));
-    if (!isFinite(g.start)) g.start = null; if (!isFinite(g.end)) g.end = null;
-    g.items.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
-    const now = Date.now(), it = g.head && !g.items.includes(g.head) ? g.items.concat(g.head) : g.items;
-    g.n = g.items.length; g.done = g.items.filter(d => d.status === 'done').length;
-    const as = Math.min(...it.map(d => d.as ?? Infinity)), lastEv = Math.max(...it.map(d => d.ev.at(-1)?.t ?? -Infinity));
-    g.status = g.done === g.n || g.head?.status === 'done' ? 'done' : it.some(d => d.status === 'issue') ? 'issue' : isFinite(as) ? 'run' : 'wait';
-    g.as = isFinite(as) ? as : null;
-    g.ae = g.status === 'done' ? Math.max(...it.map(d => d.ad ?? -Infinity)) : g.as != null ? (now > g.as ? now : lastEv) : null;
-    g.late = g.status !== 'done' && g.end != null && now > g.end;
-    // 계획상 동시에 수행되는 하위 작업 최대 수
-    const pts = g.items.filter(d => d.start != null && d.end != null).flatMap(d => [[d.start, 1], [Math.max(d.end, d.start + 1), -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    let c = 0; g.conc = 0; for (const [, v] of pts) g.conc = Math.max(g.conc, c += v);
-    return g;
-  }).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+      <div class="g-pct">${g.n ? `<b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
+  $('#gantt').onclick = e => { const k = e.target.closest('[data-k]'); if (k) openDetail(k.dataset.k) };
 }
 const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
 
