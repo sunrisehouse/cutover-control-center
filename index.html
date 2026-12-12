@@ -35,6 +35,20 @@ textarea{width:100%;height:110px;resize:vertical}
 .card .m{color:#5b6478;font-size:12px}
 .st-wait{border-color:#a0a8b8}.st-run{border-color:#2f6fed;background:#eef4ff}
 .st-done{border-color:#16a34a;background:#f0fbf3}.st-issue{border-color:#dc2626;background:#fff1f1}
+.gantt{position:relative;margin-top:6px}
+.g-row{display:flex;align-items:center;height:34px;border-top:1px solid #eef0f4}
+.g-lab{flex:0 0 230px;padding-right:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.g-lab small{color:#6b7488}
+.g-trk{position:relative;flex:1;height:100%}
+.g-plan{position:absolute;top:7px;height:10px;background:#dfe3ea;border-radius:4px;min-width:3px}
+.g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
+.g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
+.g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
+.g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
+.g-tick span{position:absolute;top:-18px;left:-14px}
+.g-now{position:absolute;top:-4px;bottom:0;border-left:2px solid #dc2626;z-index:1}
+.g-leg{display:flex;gap:12px;color:#5b6478;font-size:12px;flex-wrap:wrap}
+.g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:4px;vertical-align:middle}
 .late{box-shadow:inset 0 0 0 2px #f59e0b}
 .tag{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;color:#fff;background:#a0a8b8}
 .tag.run{background:#2f6fed}.tag.done{background:#16a34a}.tag.issue{background:#dc2626}.tag.late{background:#f59e0b}
@@ -56,6 +70,7 @@ dialog::backdrop{background:#0005}
 
 <main id="board">
   <div class="kpis" id="kpis"></div>
+  <div class="box" id="gantt" style="margin-top:12px"></div>
   <div class="box" style="margin-top:12px">
     <textarea id="chat" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
     <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
@@ -279,7 +294,7 @@ function render() {
   $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
   $('#meta').textContent = META.file ? `${META.file} · ${META.sheet} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return;
-  if (!S.length) { $('#kpis').innerHTML = ''; $('#view').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; return }
+  if (!S.length) { $('#kpis').innerHTML = $('#gantt').innerHTML = ''; $('#view').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; return }
   const D = derive(), cnt = k => D.filter(d => d.status === k).length, n = D.length;
   const lateN = D.filter(d => d.late).length, pct = Math.round(cnt('done') / n * 100);
   const stages = groupStages(D), cur = stages.find(g => g.items.some(d => d.status !== 'done'));
@@ -289,6 +304,7 @@ function render() {
     ${[['전체', n], ['완료', cnt('done')], ['진행', cnt('run')], ['이슈', cnt('issue')], ['대기', cnt('wait')], ['지연', lateN]]
       .map(([l, v]) => `<div class="kpi"><small>${l}</small><b style="color:${{ 완료: '#16a34a', 진행: '#2f6fed', 이슈: '#dc2626', 지연: '#d97706' }[l] || ''}">${v}</b></div>`).join('')}
     <div class="kpi"><small>현재 시각</small><b>${hm(Date.now())}</b></div>`;
+  renderGantt(stages);
   document.querySelectorAll('.tabs [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
   const F = filtered(D);
   if (view === 'flow') {
@@ -310,6 +326,39 @@ function render() {
     $('#view').innerHTML = `<div class="scroll"><table><tr><th>시각</th><th>상태</th><th>시나리오ID</th><th>담당</th><th>원문</th></tr>
       ${L.map(e => `<tr data-k="${esc(e.k)}" style="cursor:pointer"><td>${mdhm(e.t)}</td><td><span class="tag ${e.s}">${ST[e.s]}</span></td><td>${esc(name[e.k].id)}</td><td>${esc(name[e.k].team)} ${esc(name[e.k].rep)}</td><td class="w">${esc(e.txt)}</td></tr>`).join('')}</table></div>`;
   }
+}
+function renderGantt(stages) {
+  const lv2 = stages.filter(g => g.head && g.head.level.replace(/\.0$/, '') === '2');
+  const G = (lv2.length ? lv2 : stages).map(g => {
+    const now = Date.now(), n = g.items.length, done = g.items.filter(d => d.status === 'done').length;
+    const it = g.head && !g.items.includes(g.head) ? g.items.concat(g.head) : g.items, headDone = g.head?.status === 'done';
+    const as = Math.min(...it.map(d => d.as ?? Infinity));
+    const status = done === n || headDone ? 'done' : it.some(d => d.status === 'issue') ? 'issue' : isFinite(as) ? 'run' : 'wait';
+    const lastEv = Math.max(...it.map(d => d.ev.at(-1)?.t ?? -Infinity));
+    const ae = status === 'done' ? Math.max(...it.map(d => d.ad ?? -Infinity)) : isFinite(as) ? (now > as ? now : lastEv) : null;
+    return { ...g, n, done, as: isFinite(as) ? as : null, ae, status, late: status !== 'done' && g.end != null && now > g.end };
+  });
+  const ts = G.flatMap(g => [g.start, g.end, g.as, g.status === 'done' ? g.ae : null]).filter(t => t != null);
+  if (!ts.length) { $('#gantt').innerHTML = '<b>단계별 진행 (Level 2)</b><div style="color:#6b7488">계획 시각이 없어 그래프를 그릴 수 없습니다.</div>'; return }
+  let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
+  const showNow = now > t0 - 72e5 && now < t1 + 72e5;
+  if (showNow) { t0 = Math.min(t0, now); t1 = Math.max(t1, now) }
+  if (G.some(g => g.ae != null)) t1 = Math.max(t1, ...G.map(g => g.ae ?? -Infinity));
+  if (t1 - t0 < 6e5) t1 = t0 + 6e5;
+  const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360].find(s => span / s <= 10) || 720;
+  const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
+  const color = g => g.late && g.status !== 'issue' ? '#f59e0b' : { done: '#16a34a', run: '#2f6fed', issue: '#dc2626', wait: '#a0a8b8' }[g.status];
+  const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
+  const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
+  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 2 · 시간 기준)</b>
+    <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
+    <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
+    ${G.map(g => `<div class="g-row" title="${esc(g.id)} ${esc(g.head?.task || '')}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
+      <div class="g-lab"><b>${esc(g.id)}</b> <small>${esc(g.head?.task || '')}</small></div>
+      <div class="g-trk">${grid}
+        ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
+        ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
+      <div class="g-pct"><b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}</div></div>`).join('')}</div>`;
 }
 function groupStages(D) {
   const m = new Map();
