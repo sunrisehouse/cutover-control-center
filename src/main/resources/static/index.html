@@ -61,14 +61,13 @@ dialog::backdrop{background:#0005}
 
 <main id="admin" hidden>
   <div class="box">
-    <h3 style="margin-top:0">1. 시나리오 엑셀 업로드</h3>
-    <div class="row"><input type="file" id="file" accept=".xlsx,.xlsm"><select id="sheet"></select></div>
-    <details style="margin-top:8px"><summary style="color:#6b7488;cursor:pointer">DRM 등으로 파일을 읽을 수 없을 때: 엑셀 범위 붙여넣기</summary>
-      <p style="color:#6b7488;margin:6px 0 4px">엑셀에서 헤더 행(시나리오ID 포함)부터 범위를 복사해 붙여넣으세요.</p>
-      <textarea id="tsv" placeholder="엑셀 범위 붙여넣기 (헤더 포함)"></textarea>
-      <div class="row" style="margin-top:6px"><button id="parseTsv">붙여넣은 내용 읽기</button></div>
+    <h3 style="margin-top:0">1. 시나리오 등록 (엑셀 복사 → 붙여넣기)</h3>
+    <p style="color:#6b7488;margin:0 0 6px">엑셀 시나리오 시트에서 <b>Ctrl+A → Ctrl+C</b> 한 뒤 아래 칸에 <b>Ctrl+V</b> 하세요. 헤더(시나리오ID·Level 등) 행이 포함되면 제목 행이 같이 들어와도 됩니다.</p>
+    <textarea id="tsv" style="height:140px" placeholder="여기에 엑셀 내용을 붙여넣으세요"></textarea>
+    <details style="margin-top:6px"><summary style="color:#6b7488;cursor:pointer">DRM이 없는 파일은 직접 업로드</summary>
+      <div class="row" style="margin-top:6px"><input type="file" id="file" accept=".xlsx,.xlsm"><select id="sheet"></select></div>
     </details>
-    <div id="preview" style="color:#6b7488;margin-top:10px">파일을 선택하면 미리보기가 나옵니다.</div>
+    <div id="preview" style="color:#6b7488;margin-top:10px">붙여넣으면 미리보기가 나옵니다.</div>
     <div class="row" style="margin-top:8px"><button class="pri" id="save" disabled>시나리오 저장</button></div>
   </div>
   <div class="box">
@@ -185,11 +184,17 @@ function buildScenario(rows) {
   const N = s => String(s ?? '').replace(/\s/g, '').toLowerCase();
   const h = rows.slice(0, 40).findIndex(r => r.some(c => N(c).includes('시나리오id')));
   if (h < 0) throw Error('헤더 행(시나리오ID)을 찾지 못했습니다');
-  const hd = rows[h].map(N), col = {};
+  const up = h > 0 ? rows[h - 1] : [];
+  const hd = Array.from({ length: Math.max(rows[h].length, up.length) }, (_, i) => N(rows[h][i]) || N(up[i])), col = {};
   for (const [k, kw] of [['id', '시나리오id'], ['level', 'level'], ['sd', '시작일'], ['st', '시작시'], ['dur', '소요'], ['ed', '종료일'], ['et', '종료시'],
     ['team', '담당'], ['rep', '보고'], ['chk', '확인'], ['pre', '선행'], ['task', '작업']]) {
     const i = hd.findIndex((c, j) => c.includes(kw) && !Object.values(col).includes(j));
     if (i >= 0) col[k] = i;
+  }
+  if (col.id == null) throw Error('시나리오ID 열을 찾지 못했습니다');
+  if (col.level == null && col.sd > 0) { // Level 헤더가 복사 범위에 없으면 시작일자 바로 왼쪽 열이 숫자/빈칸뿐인지 보고 사용
+    const v = rows.slice(h + 1).map(r => String(r[col.sd - 1] ?? '').trim());
+    if (v.some(x => x) && v.every(x => /^\d?$/.test(x))) col.level = col.sd - 1;
   }
   const out = [], last = {}, seen = {};
   for (const r of rows.slice(h + 1)) {
@@ -237,6 +242,7 @@ function parseChat(text) {
       const byTeam = c.filter(s => s.team && (ctx.includes(s.team) || ctx.includes((s.team.match(/\(([^)]+)\)/) || [])[1] || '\u0000')));
       c = byRep.length === 1 ? byRep : byTeam.length === 1 ? byTeam : byRep.filter(s => byTeam.includes(s)).length === 1 ? byRep.filter(s => byTeam.includes(s)) : c;
     }
+    if (c.length > 1 && c.every(lvOf)) c = [c.reduce((a, b) => ((b.start ?? 0) > (a.start ?? 0)) === (status === 'done') ? b : a)];
     if (c.length !== 1) { bad.push('대상 모호(' + c.length + '건): ' + line.trim()); return }
     let min = own ? tmin(own) : null;
     for (let j = i + 1; min == null && j <= i + 2 && j < lines.length; j++) { const t = lines[j].trim().match(/^(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})$/i); if (t) min = tmin(t) }
@@ -268,11 +274,13 @@ function derive() {
     return { ...s, ev, status, as, ad, late, delay };
   });
   // 선행: 열에 시나리오ID가 적혀 있으면 그 작업, O 표시면 계획상 이 작업 시작 전에 끝나는 모든 작업
-  const ids = new Set(R.map(d => d.id));
+  const lastLv = {};
+  for (const d of R) if (lvOf(d)) { const k = d.id.toLowerCase(); if (!lastLv[k] || (d.start ?? 0) >= (lastLv[k].start ?? 0)) lastLv[k] = d }
   for (const d of R) {
     d.pre = d.pre || '';
-    const named = d.pre.split(/[\s,;/]+/).filter(x => ids.has(x));
-    d.preds = named.length ? R.filter(p => p !== d && named.includes(p.id))
+    const refs = (d.pre.match(/[A-Za-z]+-[A-Za-z]+\d+(?:-[A-Za-z]*\d+)*/g) || []).map(x => x.toLowerCase());
+    // 단계 ID(Level 행)를 가리키면 그 단계의 마지막 Level 행(종료 표시) 완료를 기다리고, 그 외에는 해당 ID와 하위 작업 전부
+    d.preds = refs.length ? R.filter(p => p.id.toLowerCase() !== d.id.toLowerCase() && !under(d.id, p.id) && refs.some(r => lastLv[r] ? p === lastLv[r] : p.id.toLowerCase() === r || under(r, p.id)))
       : /^(o|○|●|◯|y|v|✓|✔)$/i.test(d.pre) && d.start != null ? R.filter(p => p !== d && p.start != null && p.end != null && p.start < d.start && p.end <= d.start) : [];
     d.blk = d.preds.filter(p => p.status !== 'done');
     d.viol = d.as != null && d.preds.filter(p => p.ad == null || p.ad > d.as);
@@ -286,7 +294,7 @@ function render() {
   const admin = location.hash === '#admin';
   $('#board').hidden = admin; $('#admin').hidden = !admin;
   $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
-  $('#meta').textContent = META.file ? `${META.file} · ${META.sheet} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
+  $('#meta').textContent = META.file ? `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return;
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
   const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
@@ -302,36 +310,40 @@ function render() {
 /* ---------- Level 1·2 계층 ---------- */
 const lvOf = d => +(String(d.level ?? '').match(/\d+/) || [0])[0];
 // p가 id의 상위 ID인지: SMain-MIG08 → SMain-MIG08-T03-1, SMain-MIG → SMain-MIG08 (MIG1 → MIG10은 아님)
-const under = (p, id) => id !== p && id.startsWith(p) && (/[-_. ]/.test(id[p.length]) || (/\d/.test(id[p.length]) && /\D$/.test(p)));
+const under = (p, id) => { p = p.toLowerCase(); id = id.toLowerCase(); return id !== p && id.startsWith(p) && (/[-_. ]/.test(id[p.length]) || (/\d/.test(id[p.length]) && /\D$/.test(p))) };
 function buildTree(D) {
   const leaves = D.filter(d => !lvOf(d)), heads = D.filter(d => lvOf(d) === 1 || lvOf(d) === 2);
   if (!heads.length) { // Level 표시가 없으면 ID 앞부분(-T.. 제외)으로 묶음
     const m = new Map(); leaves.forEach(d => { m.has(d.stage) || m.set(d.stage, []); m.get(d.stage).push(d) });
-    return [...m].map(([id, L]) => node({ id, task: '', status: 'wait', ev: [] }, L, 0)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    return [...m].map(([id, L]) => node([{ id, task: '', status: 'wait', ev: [] }], L, 0)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
   }
   const idx = new Map(D.map((d, i) => [d, i]));
-  const byOrder = (h, pool) => { // 접두어로 못 찾으면 다음 Level 1 행 전까지의 행 순서로
-    const i = idx.get(h), next = D.findIndex((d, j) => j > i && lvOf(d) === 1);
-    return pool.filter(d => idx.get(d) > i && (next < 0 || idx.get(d) < next));
-  };
-  const lv1 = heads.filter(h => lvOf(h) === 1), lv2 = heads.filter(h => lvOf(h) === 2), used = new Set(), out = [];
-  const leavesOf2 = h => leaves.filter(d => under(h.id, d.id));
-  for (const h of lv1) {
-    let kids = lv2.filter(c => under(h.id, c.id)); if (!kids.length) kids = byOrder(h, lv2);
-    kids.forEach(c => used.add(c));
-    let L = leaves.filter(d => under(h.id, d.id)); if (!L.length) L = byOrder(h, leaves);
-    L = [...new Set(L.concat(kids.flatMap(leavesOf2)))];
-    out.push([node(h, L, 0), kids.map(c => node(c, leavesOf2(c), 1)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0))]);
+  // 같은 Level·ID·담당팀 행(시작/종료 표시 행)은 하나의 단계로 묶음
+  const gm = new Map();
+  for (const h of heads) { const k = lvOf(h) + '|' + h.id.toLowerCase() + '|' + h.team; gm.has(k) || gm.set(k, { lv: lvOf(h), id: h.id, rows: [], first: idx.get(h), leaves: [], kids: [] }); gm.get(k).rows.push(h) }
+  const groups = [...gm.values()], lv1 = groups.filter(g => g.lv === 1), lv2 = groups.filter(g => g.lv === 2);
+  // 후보가 여럿이면 엑셀에서 그 행 바로 위에 있는 그룹
+  const owner = (i, cands) => cands.filter(g => g.first < i).sort((a, b) => b.first - a.first)[0] || cands.sort((a, b) => a.first - b.first)[0];
+  const rest = [];
+  for (const d of leaves) { const c = lv2.filter(g => under(g.id, d.id)); c.length ? owner(idx.get(d), c).leaves.push(d) : rest.push(d) }
+  const nextLv1 = g => Math.min(...lv1.map(x => x.first).filter(f => f > g.first), Infinity);
+  for (const g of lv1) {
+    g.kids = lv2.filter(c => under(g.id, c.id)); if (!g.kids.length) g.kids = lv2.filter(c => c.first > g.first && c.first < nextLv1(g));
+    let L = g.kids.flatMap(c => c.leaves).concat(rest.filter(d => under(g.id, d.id)));
+    if (!L.length) L = leaves.filter(d => idx.get(d) > g.first && idx.get(d) < nextLv1(g));
+    g.leaves = [...new Set(L)];
   }
-  lv2.filter(c => !used.has(c)).forEach(c => out.push([node(c, leavesOf2(c), 0), []]));
-  return out.sort((a, b) => (a[0].start ?? 0) - (b[0].start ?? 0)).flatMap(([g, kids]) => [g, ...kids]);
+  const used = new Set(lv1.flatMap(g => g.kids)), byStart = (a, b) => (a.start ?? 0) - (b.start ?? 0);
+  return lv1.map(g => [node(g.rows, g.leaves, 0), g.kids.map(c => node(c.rows, c.leaves, 1)).sort(byStart)])
+    .concat(lv2.filter(c => !used.has(c)).map(c => [node(c.rows, c.leaves, 0), []]))
+    .sort((a, b) => byStart(a[0], b[0])).flatMap(([g, kids]) => [g, ...kids]);
 }
-function node(h, items, depth) {
-  const now = Date.now(), all = items.concat(h), g = { id: h.id, key: h.key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
+function node(hs, items, depth) {
+  const h = hs[0], now = Date.now(), all = items.concat(hs), g = { id: h.id, key: hs.at(-1).key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
   const pick = (f, k) => { const v = f(...all.map(d => d[k] ?? (f === Math.min ? Infinity : -Infinity))); return isFinite(v) ? v : null };
   g.start = pick(Math.min, 'start'); g.end = pick(Math.max, 'end'); g.as = pick(Math.min, 'as');
   const lastEv = Math.max(...all.map(d => d.ev.at(-1)?.t ?? -Infinity));
-  g.status = (g.n && g.done === g.n) || h.status === 'done' ? 'done' : all.some(d => d.status === 'issue') ? 'issue' : g.as != null ? 'run' : 'wait';
+  g.status = (g.n && g.done === g.n) || hs.some(x => x.status === 'done') ? 'done' : all.some(d => d.status === 'issue') ? 'issue' : g.as != null ? 'run' : 'wait';
   g.ae = g.status === 'done' ? pick(Math.max, 'ad') ?? lastEv : g.as != null ? (now > g.as ? now : lastEv) : null;
   g.late = g.status !== 'done' && g.end != null && now > g.end;
   return g;
@@ -396,10 +408,10 @@ $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) 
 function showDraft(rows, file, sheet) {
   try {
     draft = { list: buildScenario(rows), file, sheet };
-    const L = draft.list, stg = new Set(L.map(s => s.stage)).size, noTime = L.filter(s => s.start == null).length;
-    $('#preview').innerHTML = `<b>${L.length}건</b> · 단계 ${stg}개${noTime ? ` · <span style="color:#dc2626">계획시각 없음 ${noTime}건</span>` : ''}
-      <div class="scroll" style="max-height:40vh;margin-top:6px"><table><tr><th>시나리오ID</th><th>단계</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th></tr>
-      ${L.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.stage)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}</td></tr>`).join('')}</table></div>`;
+    const L = draft.list, c = n => L.filter(s => lvOf(s) === n).length, noTime = L.filter(s => s.start == null).length;
+    $('#preview').innerHTML = `<b>${L.length}건</b> · Level 1 ${c(1)} · Level 2 ${c(2)} · 작업 ${c(0)}${noTime ? ` · <span style="color:#dc2626">계획시각 없음 ${noTime}건</span>` : ''}
+      <div class="scroll" style="max-height:40vh;margin-top:6px"><table><tr><th>Level</th><th>시나리오ID</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th><th>선행</th></tr>
+      ${L.map(s => `<tr style="${lvOf(s) ? 'font-weight:bold;background:#f6f8fb' : ''}"><td>${esc(s.level)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}</td><td class="w" style="min-width:120px">${esc(s.pre)}</td></tr>`).join('')}</table></div>`;
     $('#save').disabled = false;
   } catch (e) { draft = null; $('#save').disabled = true; $('#preview').innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>` }
 }
@@ -414,7 +426,7 @@ $('#file').onchange = async e => {
   } catch (err) { $('#preview').innerHTML = `<span style="color:#dc2626">${esc(err.message)}</span>` }
 };
 $('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
-$('#parseTsv').onclick = () => showDraft(readTsv($('#tsv').value), '붙여넣기', '-');
+$('#tsv').oninput = () => $('#tsv').value.trim() ? showDraft(readTsv($('#tsv').value), '엑셀 붙여넣기', '') : ($('#preview').textContent = '붙여넣으면 미리보기가 나옵니다.', $('#save').disabled = true);
 $('#save').onclick = async () => {
   if (!draft) return;
   const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k));
