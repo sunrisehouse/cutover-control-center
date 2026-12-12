@@ -184,7 +184,8 @@ function toDay(v) {
 }
 function toMin(v) {
   if (v === '' || v == null) return null;
-  if (typeof v === 'number' || /^\d*\.\d+$|^0$/.test(v)) return Math.round((+v % 1) * 1440);
+  if (typeof v === 'number' || /^\d*\.\d+$/.test(v)) return Math.round((+v % 1) * 1440);
+  if (/^0$/.test(String(v).trim())) return null; // 붙여넣기에서 '0'은 병합셀 아래 가려진 칸 (실제 시각은 '0:00'으로 복사됨)
   const m = String(v).match(/(\d{1,2}):(\d{2})/);
   return m ? +m[1] * 60 + +m[2] : null;
 }
@@ -222,17 +223,17 @@ function buildRows(rows, h, col) {
   for (const r of rows.slice(h + 1)) {
     const g = k => col[k] == null ? '' : String(r[col[k]] ?? '').trim() === '' ? '' : r[col[k]];
     const id = String(g('id')).trim();
-    if (!id) continue;
-    // 시작일자가 비었거나 '00년 01월 00일'(병합셀 아래 가려진 칸의 0)이면 병합셀 아랫줄 → 윗줄 일정을 그대로 사용
+    if (!id && !(lvOf({ level: g('level') }) && String(g('task')).trim())) continue; // ID 없는 Level 1 행은 작업 내용(단계명)으로 식별
+    // 시작일자나 시작시간이 비었거나 '00년 01월 00일'·'0'(병합셀 아래 가려진 칸)이면 병합셀 아랫줄 → 윗줄 일정을 그대로 사용
     let v = { sd: g('sd'), st: g('st'), dur: g('dur'), ed: g('ed'), et: g('et') };
-    if (toDay(v.sd) == null) v = { ...last };
+    if (toDay(v.sd) == null || toMin(v.st) == null) v = { ...last };
     else { for (const k in v) if (v[k] === '') v[k] = last[k] ?? ''; last = v }
     const sd = toDay(v.sd), st = toMin(v.st), dur = toMin(v.dur), edv = toDay(v.ed), ed = edv ?? sd, et = edv != null || v.ed === '' ? toMin(v.et) : null;
     const start = sd != null && st != null ? sd + st * 6e4 : null;
     let end = ed != null && et != null ? ed + et * 6e4 : start != null && dur != null ? start + dur * 6e4 : null;
     if (end != null && start != null && end < start) end += 864e5;
     const team = String(g('team')).trim(), rep = String(g('rep')).trim();
-    let key = [id, team, rep].join('|');
+    let key = [id || String(g('task')).trim(), team, rep].join('|');
     seen[key] = (seen[key] || 0) + 1; if (seen[key] > 1) key += '#' + seen[key];
     out.push({ key, id, team, rep, chk: String(g('chk')).trim(), pre: String(g('pre')).trim(), task: String(g('task')).trim(),
       level: String(g('level')).trim(), start, end, stage: id.replace(/-T\d+.*$/i, '') });
@@ -245,22 +246,26 @@ function buildRows(rows, h, col) {
 const TM = /(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})/i;
 const tmin = m => { let h = +m[2]; const ap = (m[1] || '').toUpperCase(); if ((ap === '오후' || ap === 'PM') && h < 12) h += 12; if ((ap === '오전' || ap === 'AM') && h === 12) h = 0; return h * 60 + +m[3] };
 function parseChat(text) {
-  const ids = [...new Set(S.map(s => s.id))].sort((a, b) => b.length - a.length);
+  const ids = [...new Set(S.map(s => s.id).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const nm = x => x.replace(/\s/g, '').toLowerCase();
   const re = new RegExp('(?<![\\w-])(' + ids.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w-])', 'i');
   const lines = text.split(/\r?\n/), ev = [], bad = [];
   let lastMin = null;
   lines.forEach((line, i) => {
     const own = line.match(TM);
     const m = ids.length && line.match(re);
-    if (!m) {
+    // ID가 없으면 【단계명】이 Level 행의 작업 내용과 같은지 확인 (예: (■상황전파)【GLB 전환 및 고객 서비스 점검】 시작합니다)
+    const names = [...line.matchAll(/【([^】]*)】/g)].map(x => nm(x[1]));
+    const byName = m ? [] : S.filter(s => lvOf(s) && !s.id && names.includes(nm(s.task)));
+    if (!m && !byName.length) {
       if (own) lastMin = tmin(own);
       if (/【|진척보고|작업\s*(완료|시작)/.test(line)) bad.push('미등록 ID: ' + line.trim());
       return;
     }
     const body = line.replace(/【[^】]*】/g, ' ');
-    const status = /완료/.test(body) ? 'done' : /시작|착수/.test(body) ? 'run' : /오류|실패|지연|보류|중단|이슈|문제/.test(body) ? 'issue' : null;
+    const status = /작업\s*요청/.test(body) ? 'run' : /완료|종료/.test(body) ? 'done' : /시작|착수/.test(body) ? 'run' : /오류|실패|지연|보류|중단|이슈|문제/.test(body) ? 'issue' : null;
     if (!status) { bad.push('상태 미확인: ' + line.trim()); return }
-    let c = S.filter(s => s.id.toLowerCase() === m[1].toLowerCase());
+    let c = m ? S.filter(s => s.id.toLowerCase() === m[1].toLowerCase()) : byName;
     if (c.length > 1) {
       const ctx = lines.slice(Math.max(0, i - 2), i + 1).join(' ');
       const byRep = c.filter(s => s.rep && ctx.includes(s.rep));
@@ -345,7 +350,7 @@ function buildTree(D) {
   const idx = new Map(D.map((d, i) => [d, i]));
   // 같은 Level·ID·담당팀 행(시작/종료 표시 행)은 하나의 단계로 묶음
   const gm = new Map();
-  for (const h of heads) { const k = lvOf(h) + '|' + h.id.toLowerCase() + '|' + h.team; gm.has(k) || gm.set(k, { lv: lvOf(h), id: h.id, rows: [], first: idx.get(h), leaves: [], kids: [] }); gm.get(k).rows.push(h) }
+  for (const h of heads) { const k = lvOf(h) + '|' + (h.id || h.task).toLowerCase() + '|' + h.team; gm.has(k) || gm.set(k, { lv: lvOf(h), id: h.id, rows: [], first: idx.get(h), leaves: [], kids: [] }); gm.get(k).rows.push(h) }
   const groups = [...gm.values()], lv1 = groups.filter(g => g.lv === 1), lv2 = groups.filter(g => g.lv === 2);
   // 후보가 여럿이면 엑셀에서 그 행 바로 위에 있는 그룹
   const owner = (i, cands) => cands.filter(g => g.first < i).sort((a, b) => b.first - a.first)[0] || cands.sort((a, b) => a.first - b.first)[0];
@@ -389,7 +394,7 @@ function renderGantt(G, summary) {
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk"><span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span></div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
-      <div class="g-lab">${g.depth ? '　' : ''}<b>${esc(g.id)}</b> <small>${esc(g.task)}</small></div>
+      <div class="g-lab">${g.depth ? '　' : ''}<b>${esc(g.id || g.task)}</b> ${g.id ? `<small>${esc(g.task)}</small>` : ''}</div>
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
@@ -407,7 +412,7 @@ function renderEdit() {
 }
 function openDetail(key, edit) {
   const d = derive().find(x => x.key === key); if (!d) return;
-  $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id)} ${tag(d)}</h3>
+  $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id || d.task)} ${tag(d)}</h3>
     <div>${esc(d.task)}</div><div class="m" style="color:#5b6478;margin:4px 0 10px">${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
     계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
     ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
@@ -445,7 +450,7 @@ function showDraft(rows, file, sheet) {
     const L = draft.list, c = n => L.filter(s => lvOf(s) === n).length, noTime = L.filter(s => s.start == null).length;
     $('#preview').innerHTML = `<b>${L.length}건</b> · Level 1 ${c(1)} · Level 2 ${c(2)} · 작업 ${c(0)}${noTime ? ` · <span style="color:#dc2626">계획시각 없음 ${noTime}건</span>` : ''}
       <div class="scroll" style="max-height:40vh;margin-top:6px"><table><tr><th>Level</th><th>시나리오ID</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th><th>선행</th></tr>
-      ${L.map(s => `<tr style="${lvOf(s) ? 'font-weight:bold;background:#f6f8fb' : ''}"><td>${esc(s.level)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}</td><td class="w" style="min-width:120px">${esc(s.pre)}</td></tr>`).join('')}</table></div>`;
+      ${L.map(s => `<tr style="${lvOf(s) ? 'font-weight:bold;background:#f6f8fb;' : ''}${s.start == null ? 'color:#dc2626' : ''}"><td>${esc(s.level)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}</td><td class="w" style="min-width:120px">${esc(s.pre)}</td></tr>`).join('')}</table></div>`;
     $('#save').disabled = false;
   } catch (e) { draft = null; $('#save').disabled = true; $('#preview').innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>` }
 }
