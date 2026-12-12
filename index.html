@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이행 시나리오 상황판</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f3f5f8;color:#1d2433}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:#1d2433;color:#fff}
+header b{font-size:15px}header nav{margin-left:auto;display:flex;gap:6px}
+header a{color:#cfd6e4;text-decoration:none;padding:4px 10px;border-radius:4px}header a.on{background:#3b4a6b;color:#fff}
+#meta{color:#9aa6bd;font-size:12px}
+main{padding:14px 18px}
+button{font:inherit;padding:5px 12px;border:1px solid #c5ccd8;background:#fff;border-radius:4px;cursor:pointer}
+button.pri{background:#2f6fed;border-color:#2f6fed;color:#fff}
+input,select,textarea{font:inherit;border:1px solid #c5ccd8;border-radius:4px;padding:5px 8px;background:#fff}
+.box{background:#fff;border:1px solid #dde2ea;border-radius:6px;padding:12px;margin-bottom:12px}
+.kpis{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.kpi{background:#fff;border:1px solid #dde2ea;border-radius:6px;padding:8px 14px;min-width:92px}
+.kpi small{color:#6b7488;display:block}.kpi b{font-size:20px}
+.kpi.big{flex:1;min-width:260px}
+.bar{height:8px;background:#e6e9ef;border-radius:4px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+textarea{width:100%;height:110px;resize:vertical}
+#unmatched{color:#b54708;font-size:12px;white-space:pre-wrap;max-height:120px;overflow:auto}
+.tabs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
+.flow{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.col{flex:0 0 250px;background:#e9edf3;border-radius:6px;padding:8px}
+.col h4{margin:0 0 2px;font-size:13px}.col .sub{color:#5b6478;font-size:12px;margin-bottom:6px}
+.col.cur{outline:2px solid #2f6fed}
+.card{background:#fff;border-left:4px solid #a0a8b8;border-radius:4px;padding:6px 8px;margin-top:6px;cursor:pointer;box-shadow:0 1px 2px #0001}
+.card .t{display:flex;justify-content:space-between;font-weight:bold;font-size:12px}
+.card .m{color:#5b6478;font-size:12px}
+.st-wait{border-color:#a0a8b8}.st-run{border-color:#2f6fed;background:#eef4ff}
+.st-done{border-color:#16a34a;background:#f0fbf3}.st-issue{border-color:#dc2626;background:#fff1f1}
+.late{box-shadow:inset 0 0 0 2px #f59e0b}
+.tag{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;color:#fff;background:#a0a8b8}
+.tag.run{background:#2f6fed}.tag.done{background:#16a34a}.tag.issue{background:#dc2626}.tag.late{background:#f59e0b}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #e1e5ec;padding:4px 6px;text-align:left;white-space:nowrap}
+th{background:#f0f2f6;position:sticky;top:0}
+td.w{white-space:normal;min-width:220px}
+.scroll{max-height:62vh;overflow:auto}
+dialog{border:0;border-radius:8px;padding:16px;width:min(560px,95vw)}
+dialog::backdrop{background:#0005}
+.ev{display:flex;gap:8px;border-bottom:1px solid #eee;padding:4px 0;font-size:12px}.ev span{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <b>이행 시나리오 상황판</b><span id="meta"></span>
+  <nav><a href="#" id="navBoard">상황판</a><a href="#admin" id="navAdmin">관리자</a></nav>
+</header>
+
+<main id="board">
+  <div class="kpis" id="kpis"></div>
+  <div class="box" style="margin-top:12px">
+    <textarea id="chat" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
+    <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
+    <div id="unmatched"></div>
+  </div>
+  <div class="row tabs" style="margin-bottom:10px">
+    <button data-v="flow" class="on">프로세스</button><button data-v="table">목록</button><button data-v="log">로그</button>
+    <select id="fStatus"><option value="">전체 상태</option><option value="wait">대기</option><option value="run">진행</option><option value="done">완료</option><option value="issue">이슈</option><option value="late">지연</option></select>
+    <input id="fText" placeholder="ID·팀·담당자·작업 검색">
+  </div>
+  <div id="view"></div>
+</main>
+
+<main id="admin" hidden>
+  <div class="box">
+    <h3 style="margin-top:0">1. 시나리오 엑셀 업로드</h3>
+    <div class="row"><input type="file" id="file" accept=".xlsx,.xlsm"><select id="sheet"></select></div>
+    <p style="color:#6b7488;margin:8px 0 4px">DRM 등으로 파일을 읽을 수 없으면 엑셀에서 헤더 행(시나리오ID 포함)부터 범위를 복사해 아래에 붙여넣으세요.</p>
+    <textarea id="tsv" placeholder="엑셀 범위 붙여넣기 (헤더 포함)"></textarea>
+    <div class="row" style="margin-top:6px"><button id="parseTsv">붙여넣은 내용 읽기</button></div>
+  </div>
+  <div class="box">
+    <h3 style="margin-top:0">2. 미리보기 및 저장</h3>
+    <div id="preview" style="color:#6b7488">파일을 선택하세요.</div>
+    <div class="row" style="margin-top:8px"><button class="pri" id="save" disabled>시나리오 저장</button></div>
+  </div>
+  <div class="box">
+    <h3 style="margin-top:0">3. 데이터 관리</h3>
+    <div class="row"><button id="export">진행현황 CSV 내보내기</button><button id="resetEv">진행현황 초기화</button></div>
+  </div>
+</main>
+
+<dialog id="dlg"><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="dlg.close()">닫기</button></div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+let S = load('ccc.scenario', []), E = load('ccc.events', []), META = load('ccc.meta', {});
+let view = 'flow', draft = null, book = null;
+const persist = () => { localStorage.setItem('ccc.scenario', JSON.stringify(S)); localStorage.setItem('ccc.events', JSON.stringify(E)); localStorage.setItem('ccc.meta', JSON.stringify(META)) };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { if (t == null) return ''; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+const mdhm = t => { if (t == null) return ''; const d = new Date(t); return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + hm(t) };
+
+/* ---------- xlsx 읽기 (외부 라이브러리 없이) ---------- */
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw Error('xlsx 형식이 아닙니다 (DRM 암호화 파일일 수 있습니다)');
+  let p = dv.getUint32(e + 16, true);
+  for (let i = 0, n = dv.getUint16(e + 10, true); i < n; i++) {
+    const nl = dv.getUint16(p + 28, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] =
+      { m: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = files[name.replace(/^\//, '')]; if (!f) return null;
+    const s = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(s, s + f.size);
+    if (f.m === 0) return new TextDecoder().decode(data);
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+}
+async function readXlsx(buf) {
+  const get = await unzip(buf), xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const tags = (n, t) => [...n.getElementsByTagNameNS('*', t)];
+  const attr = (el, name) => [...el.attributes].find(a => a.localName === name)?.value;
+  const sst = await get('xl/sharedStrings.xml'), ss = [];
+  if (sst) for (const si of tags(xml(sst), 'si')) ss.push(tags(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''));
+  const rels = {};
+  for (const r of tags(xml(await get('xl/_rels/workbook.xml.rels')), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+  return tags(xml(await get('xl/workbook.xml')), 'sheet').map(sh => {
+    const tgt = rels[attr(sh, 'id')];
+    return {
+      name: sh.getAttribute('name'),
+      rows: async () => {
+        const rows = [];
+        for (const r of tags(xml(await get(tgt.startsWith('/') ? tgt : 'xl/' + tgt)), 'row')) {
+          const row = [];
+          for (const c of tags(r, 'c')) {
+            const col = [...attr(c, 'r').replace(/\d/g, '')].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+            const t = c.getAttribute('t'), v = tags(c, 'v')[0]?.textContent;
+            row[col] = t === 's' ? ss[+v] : t === 'inlineStr' ? tags(c, 't').map(x => x.textContent).join('') : t === 'str' || t === 'b' || t === 'e' ? v : v == null ? '' : +v;
+          }
+          rows[+attr(r, 'r') - 1] = Array.from(row, x => x ?? '');
+        }
+        return Array.from(rows, x => x || []);
+      }
+    };
+  });
+}
+function readTsv(text) {
+  const rows = [[]]; let cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++ } else if (ch === '"') q = false; else cell += ch }
+    else if (ch === '"' && cell === '') q = true;
+    else if (ch === '\t') { rows.at(-1).push(cell); cell = '' }
+    else if (ch === '\n') { rows.at(-1).push(cell.replace(/\r$/, '')); rows.push([]); cell = '' }
+    else cell += ch;
+  }
+  rows.at(-1).push(cell);
+  return rows;
+}
+
+/* ---------- 시나리오 변환 ---------- */
+function toDay(v) {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number' || /^\d{5}(\.\d+)?$/.test(v)) { const d = new Date((Math.floor(+v) - 25569) * 864e5); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime() }
+  const m = String(v).match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (!m) return null;
+  return new Date(+m[1] < 100 ? 2000 + +m[1] : +m[1], m[2] - 1, +m[3]).getTime();
+}
+function toMin(v) {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number' || /^\d*\.\d+$|^0$/.test(v)) return Math.round((+v % 1) * 1440);
+  const m = String(v).match(/(\d{1,2}):(\d{2})/);
+  return m ? +m[1] * 60 + +m[2] : null;
+}
+function buildScenario(rows) {
+  const N = s => String(s ?? '').replace(/\s/g, '').toLowerCase();
+  const h = rows.slice(0, 40).findIndex(r => r.some(c => N(c).includes('시나리오id')));
+  if (h < 0) throw Error('헤더 행(시나리오ID)을 찾지 못했습니다');
+  const hd = rows[h].map(N), col = {};
+  for (const [k, kw] of [['id', '시나리오id'], ['level', 'level'], ['sd', '시작일'], ['st', '시작시'], ['dur', '소요'], ['ed', '종료일'], ['et', '종료시'],
+    ['team', '담당'], ['rep', '보고'], ['chk', '확인'], ['pre', '선행'], ['task', '작업']]) {
+    const i = hd.findIndex((c, j) => c.includes(kw) && !Object.values(col).includes(j));
+    if (i >= 0) col[k] = i;
+  }
+  const out = [], last = {}, seen = {};
+  for (const r of rows.slice(h + 1)) {
+    const g = k => col[k] == null ? '' : String(r[col[k]] ?? '').trim() === '' ? '' : r[col[k]];
+    const id = String(g('id')).trim();
+    if (!id) continue;
+    for (const k of ['sd', 'st', 'dur', 'ed', 'et']) if (g(k) !== '') last[k] = g(k); // 병합셀 대비 이전 행 값 이어받기
+    const sd = toDay(last.sd), st = toMin(last.st), dur = toMin(last.dur), ed = toDay(last.ed ?? last.sd), et = toMin(last.et);
+    const start = sd != null && st != null ? sd + st * 6e4 : null;
+    let end = ed != null && et != null ? ed + et * 6e4 : start != null && dur != null ? start + dur * 6e4 : null;
+    if (end != null && start != null && end < start) end += 864e5;
+    const team = String(g('team')).trim(), rep = String(g('rep')).trim();
+    let key = [id, team, rep].join('|');
+    seen[key] = (seen[key] || 0) + 1; if (seen[key] > 1) key += '#' + seen[key];
+    out.push({ key, id, team, rep, chk: String(g('chk')).trim(), pre: String(g('pre')).trim(), task: String(g('task')).trim(),
+      level: String(g('level')).trim(), start, end, stage: id.replace(/-T\d+.*$/i, '') });
+  }
+  if (!out.length) throw Error('시나리오 행이 없습니다');
+  return out;
+}
+
+/* ---------- 채팅 파싱 ---------- */
+const TM = /(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})/i;
+const tmin = m => { let h = +m[2]; const ap = (m[1] || '').toUpperCase(); if ((ap === '오후' || ap === 'PM') && h < 12) h += 12; if ((ap === '오전' || ap === 'AM') && h === 12) h = 0; return h * 60 + +m[3] };
+function parseChat(text) {
+  const ids = [...new Set(S.map(s => s.id))].sort((a, b) => b.length - a.length);
+  const re = new RegExp('(?<![\\w-])(' + ids.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w-])', 'i');
+  const lines = text.split(/\r?\n/), ev = [], bad = [];
+  let lastMin = null;
+  lines.forEach((line, i) => {
+    const own = line.match(TM);
+    const m = ids.length && line.match(re);
+    if (!m) {
+      if (own) lastMin = tmin(own);
+      if (/【|진척보고|작업\s*(완료|시작)/.test(line)) bad.push('미등록 ID: ' + line.trim());
+      return;
+    }
+    const body = line.replace(/【[^】]*】/g, ' ');
+    const status = /완료/.test(body) ? 'done' : /시작|착수/.test(body) ? 'run' : /오류|실패|지연|보류|중단|이슈|문제/.test(body) ? 'issue' : null;
+    if (!status) { bad.push('상태 미확인: ' + line.trim()); return }
+    let c = S.filter(s => s.id.toLowerCase() === m[1].toLowerCase());
+    if (c.length > 1) {
+      const ctx = lines.slice(Math.max(0, i - 2), i + 1).join(' ');
+      const byRep = c.filter(s => s.rep && ctx.includes(s.rep));
+      const byTeam = c.filter(s => s.team && (ctx.includes(s.team) || ctx.includes((s.team.match(/\(([^)]+)\)/) || [])[1] || '\u0000')));
+      c = byRep.length === 1 ? byRep : byTeam.length === 1 ? byTeam : byRep.filter(s => byTeam.includes(s)).length === 1 ? byRep.filter(s => byTeam.includes(s)) : c;
+    }
+    if (c.length !== 1) { bad.push('대상 모호(' + c.length + '건): ' + line.trim()); return }
+    let min = own ? tmin(own) : null;
+    for (let j = i + 1; min == null && j <= i + 2 && j < lines.length; j++) { const t = lines[j].trim().match(/^(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})$/i); if (t) min = tmin(t) }
+    if (min == null) min = lastMin; else lastMin = min;
+    const s = c[0];
+    let t = Date.now();
+    if (min != null) {
+      const base = new Date(s.start ?? Date.now()); base.setHours(0, 0, 0, 0);
+      t = base.getTime() + min * 6e4;
+      if (s.start != null) { if (t < s.start - 432e5) t += 864e5; else if (t > s.start + 432e5) t -= 864e5 }
+    }
+    ev.push({ k: s.key, s: status, t, txt: line.trim(), src: 'chat' });
+  });
+  return { ev, bad };
+}
+
+/* ---------- 상태 계산 ---------- */
+function derive() {
+  const by = {};
+  E.forEach((e, i) => (by[e.k] ||= []).push({ ...e, i }));
+  const now = Date.now();
+  return S.map(s => {
+    const ev = (by[s.key] || []).sort((a, b) => a.t - b.t || a.i - b.i);
+    const status = ev.at(-1)?.s || 'wait';
+    const as = ev.find(e => e.s !== 'wait')?.t ?? null;
+    const ad = status === 'done' ? ev.at(-1).t : null;
+    const late = status !== 'done' && ((s.end != null && now > s.end) || (status === 'wait' && s.start != null && now > s.start));
+    const delay = s.end == null ? null : ad != null ? Math.round((ad - s.end) / 6e4) : late ? Math.round((now - s.end) / 6e4) : null;
+    return { ...s, ev, status, as, ad, late, delay };
+  });
+}
+function filtered(D) {
+  const f = $('#fStatus').value, q = $('#fText').value.trim().toLowerCase();
+  return D.filter(d => (!f || (f === 'late' ? d.late : d.status === f)) &&
+    (!q || [d.id, d.team, d.rep, d.chk, d.task].join(' ').toLowerCase().includes(q)));
+}
+
+/* ---------- 렌더 ---------- */
+function render() {
+  const admin = location.hash === '#admin';
+  $('#board').hidden = admin; $('#admin').hidden = !admin;
+  $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
+  $('#meta').textContent = META.file ? `${META.file} · ${META.sheet} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
+  if (admin) return;
+  if (!S.length) { $('#kpis').innerHTML = ''; $('#view').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; return }
+  const D = derive(), cnt = k => D.filter(d => d.status === k).length, n = D.length;
+  const lateN = D.filter(d => d.late).length, pct = Math.round(cnt('done') / n * 100);
+  const stages = groupStages(D), cur = stages.find(g => g.items.some(d => d.status !== 'done'));
+  $('#kpis').innerHTML = `
+    <div class="kpi big"><small>전체 진척률 ${cur ? '· 현재 단계 <b>' + esc(cur.id) + '</b>' : '· 전 단계 완료'}</small><b>${pct}%</b>
+      <div class="bar" style="margin-top:6px">${['done', 'run', 'issue'].map(k => `<i class="tag ${k}" style="width:${cnt(k) / n * 100}%;border-radius:0;padding:0"></i>`).join('')}</div></div>
+    ${[['전체', n], ['완료', cnt('done')], ['진행', cnt('run')], ['이슈', cnt('issue')], ['대기', cnt('wait')], ['지연', lateN]]
+      .map(([l, v]) => `<div class="kpi"><small>${l}</small><b style="color:${{ 완료: '#16a34a', 진행: '#2f6fed', 이슈: '#dc2626', 지연: '#d97706' }[l] || ''}">${v}</b></div>`).join('')}
+    <div class="kpi"><small>현재 시각</small><b>${hm(Date.now())}</b></div>`;
+  document.querySelectorAll('.tabs [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  const F = filtered(D);
+  if (view === 'flow') {
+    $('#view').innerHTML = '<div class="flow">' + groupStages(F).map(g => {
+      const all = stages.find(x => x.id === g.id), done = all.items.filter(d => d.status === 'done').length;
+      return `<div class="col ${cur && cur.id === g.id ? 'cur' : ''}">
+        <h4>${esc(g.id)} ${g.head ? `<span class="tag ${g.head.status}">${ST[g.head.status]}</span>` : ''}</h4>
+        <div class="sub">${esc(g.head?.task || '')}<br>계획 ${hm(all.start)}~${hm(all.end)} · ${done}/${all.items.length} 완료</div>
+        <div class="bar"><i class="tag done" style="width:${done / all.items.length * 100}%;padding:0"></i></div>
+        ${g.items.map(card).join('')}</div>`;
+    }).join('') + '</div>';
+  } else if (view === 'table') {
+    $('#view').innerHTML = `<div class="scroll"><table><tr><th>상태</th><th>시나리오ID</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 완료</th><th>지연(분)</th></tr>
+      ${F.map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td><td>${esc(d.id)}</td><td>${esc(d.team)}</td><td>${esc(d.rep)}</td><td>${esc(d.chk)}</td><td class="w">${esc(d.task)}</td>
+        <td>${mdhm(d.start)}</td><td>${mdhm(d.end)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.ad)}</td><td style="color:${d.delay > 0 ? '#dc2626' : ''}">${d.delay ?? ''}</td></tr>`).join('')}</table></div>`;
+  } else {
+    const keys = new Set(F.map(d => d.key)), name = Object.fromEntries(S.map(s => [s.key, s]));
+    const L = E.map((e, i) => ({ ...e, i })).filter(e => keys.has(e.k)).sort((a, b) => b.t - a.t);
+    $('#view').innerHTML = `<div class="scroll"><table><tr><th>시각</th><th>상태</th><th>시나리오ID</th><th>담당</th><th>원문</th></tr>
+      ${L.map(e => `<tr data-k="${esc(e.k)}" style="cursor:pointer"><td>${mdhm(e.t)}</td><td><span class="tag ${e.s}">${ST[e.s]}</span></td><td>${esc(name[e.k].id)}</td><td>${esc(name[e.k].team)} ${esc(name[e.k].rep)}</td><td class="w">${esc(e.txt)}</td></tr>`).join('')}</table></div>`;
+  }
+}
+function groupStages(D) {
+  const m = new Map();
+  for (const d of D) { if (!m.has(d.stage)) m.set(d.stage, { id: d.stage, items: [], head: null }); const g = m.get(d.stage); d.id === d.stage ? (g.head = d) : g.items.push(d) }
+  return [...m.values()].map(g => {
+    if (!g.items.length && g.head) g.items.push(g.head);
+    const ts = g.items.concat(g.head || []);
+    g.start = Math.min(...ts.map(d => d.start ?? Infinity)); g.end = Math.max(...ts.map(d => d.end ?? -Infinity));
+    if (!isFinite(g.start)) g.start = null; if (!isFinite(g.end)) g.end = null;
+    g.items.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    return g;
+  }).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+}
+const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}`;
+const card = d => `<div class="card st-${d.status} ${d.late ? 'late' : ''}" data-k="${esc(d.key)}">
+  <div class="t"><span>${esc(d.id)}</span><span>${hm(d.start)}~${hm(d.end)}</span></div>
+  <div class="m">${esc(d.team)} · ${esc(d.rep)}</div><div>${esc(d.task)}</div>
+  <div class="m">${tag(d)} ${d.as ? '시작 ' + hm(d.as) : ''} ${d.ad ? '· 완료 ' + hm(d.ad) : ''}</div></div>`;
+
+function openDetail(key) {
+  const d = derive().find(x => x.key === key); if (!d) return;
+  $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id)} ${tag(d)}</h3>
+    <div>${esc(d.task)}</div><div class="m" style="color:#5b6478;margin:4px 0 10px">${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
+    계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
+    <div class="row">수동 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>
+    <h4 style="margin:12px 0 4px">이력</h4>
+    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span><button data-del="${e.i}">삭제</button></div>`).join('') || '없음'}`;
+  $('#dlgBody').onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.set) E.push({ k: key, s: b.dataset.set, t: Date.now(), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' });
+    else if (b.dataset.del) E.splice(+b.dataset.del, 1); else return;
+    persist(); render(); openDetail(key);
+  };
+  if (!$('#dlg').open) $('#dlg').showModal();
+}
+
+/* ---------- 이벤트 ---------- */
+$('#apply').onclick = () => {
+  if (!S.length) return alert('시나리오가 없습니다. 관리자 페이지에서 업로드하세요.');
+  const { ev, bad } = parseChat($('#chat').value);
+  const have = new Set(E.map(e => e.k + e.s + e.t));
+  const add = ev.filter(e => !have.has(e.k + e.s + e.t) && have.add(e.k + e.s + e.t));
+  E.push(...add); persist();
+  $('#result').textContent = `반영 ${add.length}건 · 중복 ${ev.length - add.length}건 · 미처리 ${bad.length}건`;
+  $('#unmatched').textContent = bad.join('\n');
+  if (add.length) $('#chat').value = '';
+  render();
+};
+document.querySelectorAll('.tabs [data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; render() });
+$('#fStatus').onchange = $('#fText').oninput = render;
+$('#view').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
+
+function showDraft(rows, file, sheet) {
+  try {
+    draft = { list: buildScenario(rows), file, sheet };
+    const L = draft.list, stg = new Set(L.map(s => s.stage)).size, noTime = L.filter(s => s.start == null).length;
+    $('#preview').innerHTML = `<b>${L.length}건</b> · 단계 ${stg}개${noTime ? ` · <span style="color:#dc2626">계획시각 없음 ${noTime}건</span>` : ''}
+      <div class="scroll" style="max-height:40vh;margin-top:6px"><table><tr><th>시나리오ID</th><th>단계</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th></tr>
+      ${L.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.stage)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}</td></tr>`).join('')}</table></div>`;
+    $('#save').disabled = false;
+  } catch (e) { draft = null; $('#save').disabled = true; $('#preview').innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>` }
+}
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    book = await readXlsx(await f.arrayBuffer()); book.file = f.name;
+    $('#sheet').innerHTML = book.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+    // 시나리오ID 헤더가 있는 첫 시트를 자동 선택
+    for (let i = 0; i < book.length; i++) { const r = await book[i].rows(); if (r.slice(0, 40).some(x => x.some(c => /시나리오\s*id/i.test(c)))) { $('#sheet').value = i; break } }
+    $('#sheet').onchange();
+  } catch (err) { $('#preview').innerHTML = `<span style="color:#dc2626">${esc(err.message)}</span>` }
+};
+$('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
+$('#parseTsv').onclick = () => showDraft(readTsv($('#tsv').value), '붙여넣기', '-');
+$('#save').onclick = () => {
+  if (!draft) return;
+  const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k)).length;
+  if (S.length && !confirm(`기존 시나리오를 교체합니다.${orphan ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan}건은 삭제됩니다.` : ''}`)) return;
+  S = draft.list; E = E.filter(e => keys.has(e.k)); META = { file: draft.file, sheet: draft.sheet, at: Date.now() };
+  persist(); alert(`${S.length}건 저장되었습니다.`); location.hash = '';
+};
+$('#resetEv').onclick = () => { if (confirm('진행 이력을 모두 삭제합니다.')) { E = []; persist(); render() } };
+$('#export').onclick = () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = [['상태', '지연', '시나리오ID', '담당팀', '보고자', '확인자', '작업내용', '계획시작', '계획종료', '실제시작', '실제완료', '지연(분)']]
+    .concat(derive().map(d => [ST[d.status], d.late ? 'Y' : '', d.id, d.team, d.rep, d.chk, d.task, mdhm(d.start), mdhm(d.end), mdhm(d.as), mdhm(d.ad), d.delay]))
+    .map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = '이행진행현황_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
+};
+addEventListener('hashchange', render);
+addEventListener('storage', () => { S = load('ccc.scenario', []); E = load('ccc.events', []); META = load('ccc.meta', {}); render() });
+setInterval(() => { if (!$('#dlg').open) render() }, 30000);
+render();
+</script>
+</body>
+</html>
