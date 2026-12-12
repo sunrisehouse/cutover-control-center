@@ -2,6 +2,7 @@ package com.cutover;
 
 import com.cutover.BoardRepository.Event;
 import com.cutover.BoardRepository.State;
+import com.cutover.alm.DefectMonitor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,14 +13,16 @@ import java.util.Map;
 public class BoardController {
 
     private final BoardRepository repo;
+    private final DefectMonitor defects;
 
-    public BoardController(BoardRepository repo) {
+    public BoardController(BoardRepository repo, DefectMonitor defects) {
         this.repo = repo;
+        this.defects = defects;
     }
 
     @GetMapping("/ver")
     public Map<String, Long> ver() {
-        return Map.of("ver", repo.version());
+        return Map.of("ver", repo.version(), "dver", defects.version());
     }
 
     @GetMapping("/state")

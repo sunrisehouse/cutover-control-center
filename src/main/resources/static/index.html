@@ -53,12 +53,23 @@ dialog::backdrop{background:#0005}
 <body>
 <header>
   <b>이행 시나리오 상황판</b><span id="meta"></span>
-  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#admin" id="navAdmin">관리자</a></nav>
+  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
 <main id="board">
   <div class="box" id="gantt"></div>
   <div class="box" id="running"></div>
+</main>
+
+<main id="defect" hidden>
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><b>ALM 결함 모니터링</b><span><span id="dfInfo" style="color:#5b6478;margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
+    <div id="dfErr" style="color:#dc2626;margin-top:6px"></div>
+    <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
+      <input id="dfQ" placeholder="결함번호 · 제목 · 담당자 · 시나리오ID 검색" style="width:300px">
+      <select id="dfS"><option value="">전체 심각도</option></select></div>
+    <div id="dfSum" class="sum"></div>
+    <div class="scroll" id="dfList"></div></div>
 </main>
 
 <main id="report" hidden>
@@ -107,7 +118,7 @@ dialog::backdrop{background:#0005}
 <script>
 const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
-let S = [], E = [], META = {}, VER = null;
+let S = [], E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open';
 let draft = null, book = null; const fold = {}; let gview = localStorage.getItem('gview') || 'all'; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
 /* ---------- 서버(Spring Boot) 연동 ---------- */
 const api = async (path, body) => {
@@ -343,11 +354,12 @@ function derive() {
 }
 /* ---------- 렌더 ---------- */
 function render() {
-  const page = { '#admin': 'admin', '#report': 'report' }[location.hash] || 'board', admin = page === 'admin';
-  for (const p of ['board', 'report', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
+  const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect' }[location.hash] || 'board', admin = page === 'admin';
+  for (const p of ['board', 'report', 'defect', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
   $('#meta').textContent = META.file ? `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return renderEdit();
   if (page === 'report') return renderReport();
+  if (page === 'defect') return renderDefect();
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
   const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
   renderGantt(buildTree(D), `작업 ${T.length ? Math.round(done / T.length * 100) : 0}% (${done}/${T.length})`);
@@ -493,6 +505,46 @@ $('#rpCsv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
   a.download = '이행실적_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
 };
+// ALM 결함: 서버가 1분마다 DefectSource 를 조회, 화면은 결과만 표시
+const NEWMIN = 30; // 감지 후 30분 동안 '신규' 표시
+const isNew = d => d.firstSeen > 0 && Date.now() - d.firstSeen < NEWMIN * 6e4;
+function loadDefects(force) {
+  return api(force ? '/api/defects/refresh' : '/api/defects', force ? {} : undefined).then(d => { DF = d; DVER = d.ver; navDefect(); if (location.hash === '#defect') renderDefect() });
+}
+function navDefect() {
+  const open = DF?.enabled ? DF.items.filter(d => !d.closed).length : 0, fresh = DF?.enabled ? DF.items.filter(d => !d.closed && isNew(d)).length : 0;
+  $('#navDefect').innerHTML = '결함' + (open ? ` <span class="tag ${fresh ? 'issue' : ''}" title="미처리${fresh ? ' · 신규 ' + fresh : ''}">${open}</span>` : '');
+}
+function renderDefect() {
+  navDefect();
+  if (!DF) { $('#dfList').innerHTML = '조회 중…'; return }
+  const hms = t => t ? hm(t) + ':' + pad(new Date(t).getSeconds()) : '';
+  $('#dfInfo').textContent = DF.enabled ? `${DF.source} · ${Math.round(DF.pollMs / 1000)}초마다 · 마지막 조회 ${hms(DF.fetchedAt) || '대기 중'}` : '';
+  $('#dfNow').hidden = !DF.enabled;
+  $('#dfErr').textContent = DF.error ? `조회 실패 (${hms(DF.fetchedAt)}): ${DF.error} — 직전 목록을 표시합니다.` : '';
+  if (!DF.enabled) {
+    $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488;line-height:1.7">ALM 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.alm.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
+  }
+  if (!DF.fetchedAt) { $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488">첫 조회 대기 중…</div>'; return }
+  const sevs = [...new Set(DF.items.map(d => d.severity).filter(Boolean))].sort(), sel = $('#dfS'), sv = sel.value;
+  sel.innerHTML = '<option value="">전체 심각도</option>' + sevs.map(v => `<option${v === sv ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const q = $('#dfQ').value.trim().toLowerCase();
+  const B = DF.items.filter(d => (!sel.value || d.severity === sel.value) && (!q || [d.id, d.title, d.assignee, d.scenarioId, d.status].join(' ').toLowerCase().includes(q)));
+  const cnt = { all: B.length, open: B.filter(d => !d.closed).length, new: B.filter(d => !d.closed && isNew(d)).length, closed: B.filter(d => d.closed).length };
+  const chip = (v, label, col) => `<button data-m="${v}" class="${dfMode === v ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${cnt[v]}</b></button>`;
+  $('#dfSum').innerHTML = chip('all', '전체', '#1d2433') + chip('open', '미처리', '#dc2626') + chip('new', `신규(${NEWMIN}분)`, '#f59e0b') + chip('closed', '처리완료', '#0e7a3a');
+  const R = B.filter(d => dfMode === 'all' || (dfMode === 'open' ? !d.closed : dfMode === 'closed' ? d.closed : !d.closed && isNew(d)))
+    .sort((a, b) => a.closed - b.closed || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const ds = t => t ? mdhm(new Date(t).getTime()) : '';
+  $('#dfList').innerHTML = R.length ? `<table><tr><th></th><th>결함번호</th><th>심각도</th><th>상태</th><th>제목</th><th>담당자</th><th>시나리오ID</th><th>등록일시</th><th>감지</th></tr>
+    ${R.map(d => `<tr style="${d.closed ? 'color:#8a93a6' : isNew(d) ? 'background:#fff7e6' : ''}"><td>${d.closed ? '<span class="tag done">완료</span>' : isNew(d) ? '<span class="tag late">신규</span>' : '<span class="tag issue">미처리</span>'}</td>
+      <td>${esc(d.id)}</td><td>${esc(d.severity)}</td><td>${esc(d.status)}</td><td class="w">${esc(d.title)}</td><td>${esc(d.assignee)}</td><td>${esc(d.scenarioId)}</td><td>${ds(d.createdAt)}</td><td>${d.firstSeen ? hm(d.firstSeen) : ''}</td></tr>`).join('')}</table>`
+    : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 결함이 없습니다.</div>';
+}
+$('#dfQ').oninput = $('#dfS').onchange = renderDefect;
+$('#dfSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { dfMode = b.dataset.m; renderDefect() } };
+$('#dfNow').onclick = () => loadDefects(true).catch(e => alert(e.message));
+loadDefects().catch(() => {});
 function renderEdit() {
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
@@ -575,7 +627,7 @@ $('#export').onclick = () => {
 };
 addEventListener('hashchange', render);
 // 다른 사람이 반영한 내용을 5초마다 확인
-setInterval(() => api('/api/ver').then(r => { if (r.ver !== VER) return refresh() }).catch(() => {}), 5000);
+setInterval(() => api('/api/ver').then(r => { if (r.dver !== DVER) loadDefects(); if (r.ver !== VER) return refresh() }).catch(() => {}), 5000);
 setInterval(() => { if (!$('#dlg').open) render() }, 30000);
 addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();
