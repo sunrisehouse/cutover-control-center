@@ -31,7 +31,8 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
 .g-tick span{position:absolute;top:-18px;left:-14px}
-.g-now{position:absolute;top:-4px;bottom:0;border-left:2px solid #dc2626;z-index:1}
+.g-now{position:absolute;top:0;bottom:0;border-left:2px solid #dc2626;z-index:1}
+.g-nowlab{position:absolute;transform:translateX(-50%);background:#dc2626;color:#fff;border-radius:3px;padding:0 5px;font-size:11px;white-space:nowrap}
 .g-leg{display:flex;gap:12px;color:#5b6478;font-size:12px;flex-wrap:wrap}
 .g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:4px;vertical-align:middle}
 .tag{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;color:#fff;background:#a0a8b8}
@@ -334,8 +335,7 @@ function renderGantt(G, summary) {
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
   if (!ts.length) { $('#gantt').innerHTML = '<b>단계별 진행</b><div style="color:#6b7488">계획 시각이 없어 그래프를 그릴 수 없습니다.</div>'; return }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
-  const showNow = now > t0 - 72e5 && now < t1 + 72e5;
-  if (showNow) { t0 = Math.min(t0, now); t1 = Math.max(t1, now) }
+  const showNow = true; t0 = Math.min(t0, now); t1 = Math.max(t1, now); // 현재 시각은 항상 범위에 포함
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
   const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360].find(s => span / s <= 10) || 720;
   const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
@@ -345,6 +345,7 @@ function renderGantt(G, summary) {
   $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span></b>
     <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
+    <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk"><span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span></div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
       <div class="g-lab">${g.depth ? '　' : ''}<b>${esc(g.id)}</b> <small>${esc(g.task)}</small></div>
       <div class="g-trk">${grid}
