@@ -51,12 +51,22 @@ dialog::backdrop{background:#0005}
 <body>
 <header>
   <b>이행 시나리오 상황판</b><span id="meta"></span>
-  <nav><a href="#" id="navBoard">상황판</a><a href="#admin" id="navAdmin">관리자</a></nav>
+  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
 <main id="board">
   <div class="box" id="gantt"></div>
   <div class="box" id="running"></div>
+</main>
+
+<main id="report" hidden>
+  <div class="box"><b>시나리오 목록 (계획 대비 실제 시작·종료)</b>
+    <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
+      <input id="rpQ" placeholder="시나리오ID · 작업 내용 검색" style="width:220px"><input id="rpT" placeholder="담당팀" style="width:110px"><input id="rpR" placeholder="보고자" style="width:110px"><input id="rpC" placeholder="확인자" style="width:110px">
+      <select id="rpL"><option value="">전체</option><option value="1">Level 1</option><option value="12">Level 1 · 2</option><option value="0">작업만</option></select>
+      <select id="rpF"><option value="">전체 상태</option><option value="done">완료</option><option value="run">진행</option><option value="issue">이슈</option><option value="wait">대기</option></select>
+      <button id="rpCsv">CSV 내보내기</button></div>
+    <div class="scroll" id="rpList"></div></div>
 </main>
 
 <main id="admin" hidden>
@@ -330,11 +340,11 @@ function derive() {
 }
 /* ---------- 렌더 ---------- */
 function render() {
-  const admin = location.hash === '#admin';
-  $('#board').hidden = admin; $('#admin').hidden = !admin;
-  $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
+  const page = { '#admin': 'admin', '#report': 'report' }[location.hash] || 'board', admin = page === 'admin';
+  for (const p of ['board', 'report', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
   $('#meta').textContent = META.file ? `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return renderEdit();
+  if (page === 'report') return renderReport();
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
   const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
   renderGantt(buildTree(D), `작업 ${T.length ? Math.round(done / T.length * 100) : 0}% (${done}/${T.length})`);
@@ -382,7 +392,7 @@ function buildTree(D) {
     .sort((a, b) => byStart(a[0], b[0])).flatMap(([g, kids]) => [g, ...kids]);
 }
 function node(hs, items, depth) {
-  const h = hs[0], now = Date.now(), all = items.concat(hs), g = { gid: h.key || h.id, id: h.id, key: hs.at(-1).key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
+  const h = hs[0], now = Date.now(), all = items.concat(hs), g = { hs, gid: h.key || h.id, id: h.id, key: hs.at(-1).key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
   const pick = (f, k) => { const v = f(...all.map(d => d[k] ?? (f === Math.min ? Infinity : -Infinity))); return isFinite(v) ? v : null };
   g.start = pick(Math.min, 'start'); g.end = pick(Math.max, 'end'); g.as = pick(Math.min, 'as');
   const lastEv = Math.max(...all.map(d => d.ev.at(-1)?.t ?? -Infinity));
@@ -427,6 +437,50 @@ function renderGantt(all, summary) {
 }
 const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
 
+// 시나리오 목록: 엑셀 순서, Level 단계(시작/종료 행)는 첫 행에 한 줄로
+function reportRows() {
+  const D = derive(), byHead = new Map();
+  for (const g of buildTree(D)) for (const h of g.hs || []) byHead.set(h.key, g);
+  const seen = new Set(), out = [];
+  for (const d of D) {
+    const lv = lvOf(d), g = lv ? byHead.get(d.key) : null;
+    if (lv && g) { if (seen.has(g)) continue; seen.add(g) }
+    const r = g ? { lv, id: g.id, task: g.task, team: d.team, rep: d.rep, chk: d.chk, start: g.start, end: g.end, as: g.as, ae: g.status === 'done' ? g.ae : null, status: g.status, late: g.late, key: g.key, n: g.n, done: g.done }
+      : { lv, id: d.id, task: d.task, team: d.team, rep: d.rep, chk: d.chk, start: d.start, end: d.end, as: d.as, ae: d.status === 'done' ? d.ad : null, status: d.status, late: d.late, key: d.key };
+    out.push(r);
+  }
+  return out;
+}
+const dur = (a, b) => a == null || b == null ? '' : (m => (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + pad(Math.abs(m) % 60))(Math.round((b - a) / 6e4));
+const gap = (plan, act) => plan == null || act == null ? null : Math.round((act - plan) / 6e4);
+const gapTd = m => `<td style="text-align:right;color:${m > 0 ? '#dc2626' : m < 0 ? '#0e7a3a' : ''}">${m == null ? '' : (m > 0 ? '+' : '') + m}</td>`;
+function filteredReport() {
+  const v = id => $(id).value.trim().toLowerCase(), has = (x, q) => !q || String(x ?? '').toLowerCase().includes(q);
+  const q = v('#rpQ'), t = v('#rpT'), rp = v('#rpR'), c = v('#rpC'), L = $('#rpL').value, f = $('#rpF').value;
+  return reportRows().filter(r => (L === '' || (L === '1' ? r.lv === 1 : L === '12' ? r.lv === 1 || r.lv === 2 : !r.lv))
+    && (!f || r.status === f) && has([r.id, r.task].join(' '), q) && has(r.team, t) && has(r.rep, rp) && has(r.chk, c));
+}
+function renderReport() {
+  if (!S.length) { $('#rpList').innerHTML = '시나리오가 없습니다.'; return }
+  const R = filteredReport();
+  $('#rpList').innerHTML = `<table><tr><th>Level</th><th>시나리오ID / 단계</th><th>작업 내용</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 종료</th>
+    <th>계획 소요</th><th>실제 소요</th><th>시작 차이(분)</th><th>종료 차이(분)</th><th>상태</th></tr>
+    ${R.map(r => `<tr data-k="${esc(r.key)}" style="cursor:pointer;${r.lv === 1 ? 'background:#eef2fb;font-weight:bold' : r.lv === 2 ? 'background:#f7f9fd;font-weight:bold' : ''}">
+      <td>${r.lv || ''}</td><td style="padding-left:${r.lv === 1 ? 6 : r.lv === 2 ? 16 : 28}px">${esc(r.id || r.task)}</td><td class="w">${r.id ? esc(r.task) : ''}${r.n ? ` <span style="color:#6b7488;font-weight:normal">(${r.done}/${r.n})</span>` : ''}</td>
+      <td>${esc(r.team)}</td><td>${esc(r.rep)}</td><td>${esc(r.chk)}</td><td>${mdhm(r.start)}</td><td>${mdhm(r.end)}</td><td>${mdhm(r.as)}</td><td>${mdhm(r.ae)}</td>
+      <td>${dur(r.start, r.end)}</td><td>${dur(r.as, r.ae)}</td>${gapTd(gap(r.start, r.as))}${gapTd(gap(r.end, r.ae))}<td>${tag(r)}</td></tr>`).join('')}</table>
+    ${R.length ? '' : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 항목이 없습니다.</div>'}`;
+}
+$('#rpQ').oninput = $('#rpT').oninput = $('#rpR').oninput = $('#rpC').oninput = $('#rpL').onchange = $('#rpF').onchange = renderReport;
+$('#rpList').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (tr) openDetail(tr.dataset.k) };
+$('#rpCsv').onclick = () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = [['Level', '시나리오ID', '작업내용', '담당팀', '보고자', '확인자', '계획시작', '계획종료', '실제시작', '실제종료', '계획소요', '실제소요', '시작차이(분)', '종료차이(분)', '상태']]
+    .concat(filteredReport().map(r => [r.lv || '', r.id, r.task, r.team, r.rep, r.chk, mdhm(r.start), mdhm(r.end), mdhm(r.as), mdhm(r.ae), dur(r.start, r.end), dur(r.as, r.ae), gap(r.start, r.as), gap(r.end, r.ae), ST[r.status]]))
+    .map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = '이행실적_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
+};
 function renderEdit() {
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
