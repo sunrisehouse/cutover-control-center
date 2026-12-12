@@ -14,10 +14,14 @@ spring:
     init:
       mode: always
 
-# ALM DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
+# ALM · Scheduler DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
 datasource:
   alm:
     url: jdbc:h2:mem:alm
+    username: sa
+    password: ""
+  scheduler:
+    url: jdbc:h2:mem:scheduler
     username: sa
     password: ""
 
@@ -28,3 +32,8 @@ datasource:
 alm:
   # ALM defect polling interval (ms). Implement com.cutover.alm.DefectSource to enable.
   poll-ms: 60000
+  example: false          # true: ExampleAlmDefectSource (SQL 로 ALM DB 조회) 사용
+  test-round: 최종이행 사전수행   # ExampleAlmDefectSource 조회 조건 (테스트차수)
+
+batch:
+  example: false          # true: ExampleSchedulerBatchSource (SQL 로 잡 스케줄러 DB 조회) 사용
