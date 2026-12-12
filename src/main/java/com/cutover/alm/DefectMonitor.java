@@ -59,8 +59,8 @@ public class DefectMonitor {
             List<Defect> list = Optional.ofNullable(src.fetch()).orElse(List.of());
             List<Item> items = new ArrayList<>();
             for (Defect d : list) {
-                if (d == null || d.id() == null) continue;
-                long seen = firstSeen.computeIfAbsent(d.id(), k -> firstPoll ? 0L : now);
+                if (d == null || d.id == null) continue;
+                long seen = firstSeen.computeIfAbsent(d.id, k -> firstPoll ? 0L : now);
                 items.add(new Item(d, seen));
             }
             firstPoll = false;

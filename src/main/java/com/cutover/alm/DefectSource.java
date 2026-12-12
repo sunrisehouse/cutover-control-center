@@ -17,10 +17,18 @@ import java.util.List;
  *
  *     @Override
  *     public List<Defect> fetch() {
- *         return alm.selectDefects().stream()
- *                 .map(r -> new Defect(r.getDefectNo(), r.getTitle(), r.getStatus(), r.getGrade(),
- *                         r.getOwner(), r.getScenarioId(), r.getRegDt(), "완료".equals(r.getStatus())))
- *                 .toList();
+ *         return alm.selectDefectList("최종이행 사전수행").stream().map(r -> {
+ *             Defect d = new Defect();
+ *             d.id = r.getDefcNo();             // 결함번호
+ *             d.title = r.getDefcTitle();       // 결함제목
+ *             d.status = r.getDefcStat();       // 결함상태
+ *             d.bizLv1 = r.getBizLv1();         // 업무LV1
+ *             d.screenChecker = r.getChkr();    // 화면점검담당자
+ *             d.occurredAt = r.getOccrDt();     // 결함발생시점
+ *             d.dueAt = r.getDueDt();           // 결함처리예정시점
+ *             d.resolvedAt = r.getRslvDt();     // 결함해결시점
+ *             return d;                         // other fields: see Defect
+ *         }).toList();
  *     }
  * }
  * }</pre>

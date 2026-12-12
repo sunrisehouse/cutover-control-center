@@ -66,8 +66,8 @@ dialog::backdrop{background:#0005}
     <div class="row" style="justify-content:space-between"><b>ALM 결함 모니터링</b><span><span id="dfInfo" style="color:#5b6478;margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
     <div id="dfErr" style="color:#dc2626;margin-top:6px"></div>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
-      <input id="dfQ" placeholder="결함번호 · 제목 · 담당자 · 시나리오ID 검색" style="width:300px">
-      <select id="dfS"><option value="">전체 심각도</option></select></div>
+      <input id="dfQ" placeholder="결함번호 · 결함제목 · 담당자 · 화면번호 검색" style="width:300px">
+      <select id="dfP" data-k="project" data-all="전체 프로젝트"></select><select id="dfL" data-k="bizLv1" data-all="전체 업무LV1"></select><select id="dfS" data-k="severity" data-all="전체 심각도"></select></div>
     <div id="dfSum" class="sum"></div>
     <div class="scroll" id="dfList"></div></div>
 </main>
@@ -526,22 +526,28 @@ function renderDefect() {
     $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488;line-height:1.7">ALM 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.alm.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
   }
   if (!DF.fetchedAt) { $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488">첫 조회 대기 중…</div>'; return }
-  const sevs = [...new Set(DF.items.map(d => d.severity).filter(Boolean))].sort(), sel = $('#dfS'), sv = sel.value;
-  sel.innerHTML = '<option value="">전체 심각도</option>' + sevs.map(v => `<option${v === sv ? ' selected' : ''}>${esc(v)}</option>`).join('');
-  const q = $('#dfQ').value.trim().toLowerCase();
-  const B = DF.items.filter(d => (!sel.value || d.severity === sel.value) && (!q || [d.id, d.title, d.assignee, d.scenarioId, d.status].join(' ').toLowerCase().includes(q)));
-  const cnt = { all: B.length, open: B.filter(d => !d.closed).length, new: B.filter(d => !d.closed && isNew(d)).length, closed: B.filter(d => d.closed).length };
-  const chip = (v, label, col) => `<button data-m="${v}" class="${dfMode === v ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${cnt[v]}</b></button>`;
-  $('#dfSum').innerHTML = chip('all', '전체', '#1d2433') + chip('open', '미처리', '#dc2626') + chip('new', `신규(${NEWMIN}분)`, '#f59e0b') + chip('closed', '처리완료', '#0e7a3a');
-  const R = B.filter(d => dfMode === 'all' || (dfMode === 'open' ? !d.closed : dfMode === 'closed' ? d.closed : !d.closed && isNew(d)))
-    .sort((a, b) => a.closed - b.closed || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-  const ds = t => t ? mdhm(new Date(t).getTime()) : '';
-  $('#dfList').innerHTML = R.length ? `<table><tr><th></th><th>결함번호</th><th>심각도</th><th>상태</th><th>제목</th><th>담당자</th><th>시나리오ID</th><th>등록일시</th><th>감지</th></tr>
-    ${R.map(d => `<tr style="${d.closed ? 'color:#8a93a6' : isNew(d) ? 'background:#fff7e6' : ''}"><td>${d.closed ? '<span class="tag done">완료</span>' : isNew(d) ? '<span class="tag late">신규</span>' : '<span class="tag issue">미처리</span>'}</td>
-      <td>${esc(d.id)}</td><td>${esc(d.severity)}</td><td>${esc(d.status)}</td><td class="w">${esc(d.title)}</td><td>${esc(d.assignee)}</td><td>${esc(d.scenarioId)}</td><td>${ds(d.createdAt)}</td><td>${d.firstSeen ? hm(d.firstSeen) : ''}</td></tr>`).join('')}</table>`
+  const sels = ['#dfP', '#dfL', '#dfS'].map(id => $(id));
+  for (const sel of sels) { const v = sel.value, vals = [...new Set(DF.items.map(d => d[sel.dataset.k]).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">${sel.dataset.all}</option>` + vals.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('') }
+  const q = $('#dfQ').value.trim().toLowerCase(), now = Date.now(), T = t => t ? new Date(t).getTime() : null;
+  const over = d => !d.closed && d.dueAt && now > T(d.dueAt);
+  const B = DF.items.filter(d => sels.every(sel => !sel.value || d[sel.dataset.k] === sel.value)
+    && (!q || [d.id, d.title, d.screenChecker, d.fixer, d.screenNo, d.menu, d.bizLv2].join(' ').toLowerCase().includes(q)));
+  const ORDER = ['결함등록', '결함조치', '재처리', '결함종료'], sts = [...new Set(ORDER.concat(B.map(d => d.status).filter(Boolean)))];
+  const modes = { all: ['전체', '#1d2433', () => true], open: ['미종료', '#dc2626', d => !d.closed], new: [`신규(${NEWMIN}분)`, '#f59e0b', d => !d.closed && isNew(d)], over: ['처리예정 초과', '#b45309', over] };
+  sts.forEach(st => modes['st:' + st] = [st, st.includes('종료') ? '#0e7a3a' : st === '재처리' ? '#7c3aed' : '#2f6fed', d => d.status === st]);
+  if (!modes[dfMode]) dfMode = 'all';
+  $('#dfSum').innerHTML = Object.entries(modes).map(([v, [label, col, f]], i) => (i === 4 ? '<span style="width:8px"></span>' : '')
+    + `<button data-m="${esc(v)}" class="${dfMode === v ? 'on' : ''}"><span style="color:${col}">${esc(label)}</span> <b>${B.filter(f).length}</b></button>`).join('');
+  const R = B.filter(modes[dfMode][2]).sort((a, b) => a.closed - b.closed || String(b.occurredAt || '').localeCompare(String(a.occurredAt || '')));
+  const ds = t => t ? mdhm(T(t)) : '';
+  $('#dfList').innerHTML = R.length ? `<table><tr><th></th><th>결함번호</th><th>결함상태</th><th>심각도</th><th>프로젝트</th><th>업무LV1</th><th>업무LV2</th><th>대메뉴</th><th>결함제목</th><th>화면점검담당자</th><th>조치담당자</th><th>발생시점</th><th>처리예정</th><th>해결시점</th><th>감지</th></tr>
+    ${R.map(d => `<tr style="${d.closed ? 'color:#8a93a6' : isNew(d) ? 'background:#fff7e6' : ''}"><td>${d.closed ? '<span class="tag done">종료</span>' : isNew(d) ? '<span class="tag late">신규</span>' : '<span class="tag issue">미종료</span>'}</td>
+      <td>${esc(d.id)}</td><td>${esc(d.status)}</td><td>${esc(d.severity)}</td><td>${esc(d.project)}</td><td>${esc(d.bizLv1)}</td><td>${esc(d.bizLv2)}</td><td>${esc(d.menu)}</td><td class="w">${esc(d.title)}</td>
+      <td>${esc(d.screenChecker)}</td><td>${esc(d.fixer)}</td><td>${ds(d.occurredAt)}</td><td style="${over(d) ? 'color:#dc2626;font-weight:bold' : ''}">${ds(d.dueAt)}${over(d) ? ' 초과' : ''}</td><td>${ds(d.resolvedAt)}</td><td>${d.firstSeen ? hm(d.firstSeen) : ''}</td></tr>`).join('')}</table>`
     : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 결함이 없습니다.</div>';
 }
-$('#dfQ').oninput = $('#dfS').onchange = renderDefect;
+$('#dfQ').oninput = $('#dfP').onchange = $('#dfL').onchange = $('#dfS').onchange = renderDefect;
 $('#dfSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { dfMode = b.dataset.m; renderDefect() } };
 $('#dfNow').onclick = () => loadDefects(true).catch(e => alert(e.message));
 loadDefects().catch(() => {});

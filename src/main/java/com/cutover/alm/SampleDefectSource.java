@@ -14,14 +14,23 @@ public class SampleDefectSource implements DefectSource {
 
     private int calls;
 
+    private static Defect d(String id, String lv1, String lv2, String menu, String title, String status, String sev,
+                            String chk, String fixer, LocalDateTime occ, LocalDateTime due, LocalDateTime done) {
+        Defect d = new Defect();
+        d.id = id; d.stage = "1차점검"; d.project = "Core"; d.bizLv1 = lv1; d.bizLv2 = lv2; d.menu = menu; d.title = title;
+        d.status = status; d.severity = sev; d.checkTarget = "Y"; d.testRound = "최종이행 사전수행";
+        d.screenChecker = chk; d.fixer = fixer; d.occurredAt = occ; d.dueAt = due; d.resolvedAt = done;
+        return d;
+    }
+
     @Override
     public List<Defect> fetch() {
-        LocalDateTime t = LocalDateTime.now();
+        LocalDateTime t = LocalDateTime.now().withNano(0);
         List<Defect> list = new ArrayList<>(List.of(
-                new Defect("D-1001", "계좌 조회 화면 잔고 불일치", "조치중", "상", "개발팀 정T01", "SMain-ASIS02-T01-1", t.minusMinutes(50), false),
-                new Defect("D-1002", "KEYMAP 데이터 건수 차이", "등록", "상", "데이터 전환 라", "SMain-MIG03-T01-2", t.minusMinutes(12), false),
-                new Defect("D-1003", "로그인 후 공지 팝업 미노출", "완료", "하", "개발팀 정T02", null, t.minusMinutes(90), true)));
-        if (++calls > 1) list.add(new Defect("D-1004", "FEP 전문 응답 지연", "등록", "중", "운영팀 을", null, t, false));
+                d("DEFC-0000000001", "코어2", "계좌/잔액", "매매/잔고", "잔고 조회 화면 금액 불일치", "결함등록", "상", "홍길동", "이영희", t.minusMinutes(22), t.plusMinutes(8), null),
+                d("DEFC-0000000002", "코어1", "국내주식", null, "공시정보 조회 화면 오류", "결함조치", "중", "김철수", "박민수", t.minusMinutes(29), t.minusMinutes(5), null),
+                d("DEFC-0000000003", "채널", "MTS", "홈", "로그인 후 공지 팝업 미노출", "결함종료", "하", "강하늘", "최지훈", t.minusMinutes(80), t.minusMinutes(40), t.minusMinutes(45))));
+        if (++calls > 1) list.add(d("DEFC-0000000004", "코어1", "해외주식", "주문", "해외주식 주문가능금액 오류", "결함등록", "상", "홍길동", null, t, t.plusMinutes(30), null));
         return list;
     }
 }
