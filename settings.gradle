@@ -5,6 +5,13 @@ pluginManagement {
     repositories {
         if (nexus) maven { url = nexus } else gradlePluginPortal()
     }
+    // 플러그인 marker 대신 spring-boot-gradle-plugin jar 를 직접 받음 (Nexus 에 marker 가 없어도 됨)
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'org.springframework.boot')
+                useModule("org.springframework.boot:spring-boot-gradle-plugin:${requested.version}")
+        }
+    }
 }
 
 def nexus = providers.gradleProperty('NEXUS_URL').orNull
