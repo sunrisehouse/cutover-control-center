@@ -1,0 +1,20 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    # H2 file mode: data is kept in ./data/cutover.mv.db across restarts
+    url: jdbc:h2:file:./data/cutover
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+
+# logging:
+#   file:
+#     name: ./logs/cutover.log
+
+alm:
+  # ALM defect polling interval (ms). Implement com.cutover.alm.DefectSource to enable.
+  poll-ms: 60000
