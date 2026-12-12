@@ -53,7 +53,7 @@ dialog::backdrop{background:#0005}
 <body>
 <header>
   <b>이행 시나리오 상황판</b><span id="meta"></span>
-  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#admin" id="navAdmin">관리자</a></nav>
+  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#batch" id="navBatch">배치</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
 <main id="board">
@@ -70,6 +70,17 @@ dialog::backdrop{background:#0005}
       <select id="dfP" data-k="project" data-all="전체 프로젝트"></select><select id="dfL" data-k="bizLv1" data-all="전체 업무LV1"></select><select id="dfS" data-k="severity" data-all="전체 심각도"></select></div>
     <div id="dfSum" class="sum"></div>
     <div class="scroll" id="dfList"></div></div>
+</main>
+
+<main id="batch" hidden>
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><b>이행 대상 배치 (Scheduler)</b>
+      <span><span id="btInfo" style="color:#5b6478;margin-right:8px"></span><label style="margin-right:8px"><input type="checkbox" id="btAuto" checked> 1분마다 자동 조회</label><button id="btNow" class="pri">조회</button></span></div>
+    <div id="btErr" style="color:#dc2626;margin-top:6px"></div>
+    <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
+      <input id="btQ" placeholder="작업ID · 작업명 · 서버 · 시나리오ID 검색" style="width:300px"><select id="btG"></select></div>
+    <div id="btSum" class="sum"></div>
+    <div class="scroll" id="btList"></div></div>
 </main>
 
 <main id="report" hidden>
@@ -118,7 +129,7 @@ dialog::backdrop{background:#0005}
 <script>
 const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
-let S = [], E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open';
+let S = [], E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open', BT = null, btMode = 'all', btLoading = false;
 let draft = null, book = null; const fold = {}; let gview = localStorage.getItem('gview') || 'all'; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
 /* ---------- 서버(Spring Boot) 연동 ---------- */
 const api = async (path, body) => {
@@ -354,12 +365,13 @@ function derive() {
 }
 /* ---------- 렌더 ---------- */
 function render() {
-  const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect' }[location.hash] || 'board', admin = page === 'admin';
-  for (const p of ['board', 'report', 'defect', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
+  const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect', '#batch': 'batch' }[location.hash] || 'board', admin = page === 'admin';
+  for (const p of ['board', 'report', 'defect', 'batch', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
   $('#meta').textContent = META.file ? `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return renderEdit();
   if (page === 'report') return renderReport();
   if (page === 'defect') return renderDefect();
+  if (page === 'batch') { if (!BT) loadBatches(); return renderBatch() }
   if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
   const D = derive(), T = D.filter(d => !lvOf(d)), done = T.filter(d => d.status === 'done').length, now = Date.now();
   renderGantt(buildTree(D), `작업 ${T.length ? Math.round(done / T.length * 100) : 0}% (${done}/${T.length})`);
@@ -551,6 +563,47 @@ $('#dfQ').oninput = $('#dfP').onchange = $('#dfL').onchange = $('#dfS').onchange
 $('#dfSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { dfMode = b.dataset.m; renderDefect() } };
 $('#dfNow').onclick = () => loadDefects(true).catch(e => alert(e.message));
 loadDefects().catch(() => {});
+// 잡 스케줄러 이행 대상 배치: 화면을 열 때 · 조회 버튼 · 1분 자동 조회 때 서버가 BatchSource 를 호출
+const BR = { WAIT: ['대기', '#6b7488', ''], RUNNING: ['실행중', '#2f6fed', 'run'], SUCCESS: ['정상', '#0e7a3a', 'done'], FAILED: ['실패', '#dc2626', 'issue'], UNKNOWN: ['기타', '#a0a8b8', ''] };
+function loadBatches(force) {
+  if (btLoading) return; btLoading = true; renderBatch();
+  return api('/api/batches' + (force ? '?refresh=true' : '')).then(r => { BT = r }).catch(e => { BT = { ...(BT || { items: [] }), enabled: true, error: e.message } })
+    .finally(() => { btLoading = false; if (location.hash === '#batch') renderBatch() });
+}
+function renderBatch() {
+  const hms = t => t ? hm(t) + ':' + pad(new Date(t).getSeconds()) : '';
+  $('#btNow').disabled = btLoading; $('#btNow').textContent = btLoading ? '조회 중…' : '조회';
+  if (!BT) { $('#btList').innerHTML = '조회 중…'; return }
+  $('#btInfo').textContent = BT.enabled ? `${BT.source || ''} · 마지막 조회 ${hms(BT.fetchedAt)}` : '';
+  $('#btErr').textContent = BT.error ? `조회 실패: ${BT.error} — 직전 목록을 표시합니다.` : '';
+  if (!BT.enabled) { $('#btSum').innerHTML = ''; $('#btList').innerHTML = '<div style="color:#6b7488;line-height:1.7">잡 스케줄러 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.batch.BatchSource</b> 구현 클래스를 추가하면 여기에 표시합니다.</div>'; return }
+  const g = $('#btG'), gv = g.value, groups = [...new Set(BT.items.map(b => b.group).filter(Boolean))].sort();
+  g.innerHTML = '<option value="">전체 그룹</option>' + groups.map(x => `<option${x === gv ? ' selected' : ''}>${esc(x)}</option>`).join(''); g.hidden = !groups.length;
+  const q = $('#btQ').value.trim().toLowerCase(), T = t => t ? new Date(t).getTime() : null, now = Date.now();
+  const B = BT.items.filter(b => (!g.value || b.group === g.value) && (!q || [b.id, b.name, b.server, b.scenarioId, b.status, ...Object.values(b.extra || {})].join(' ').toLowerCase().includes(q)));
+  const modes = { all: ['전체', '#1d2433', () => true] }; for (const [k, [label, col]] of Object.entries(BR)) modes[k] = [label, col, b => b.result === k];
+  if (!modes[btMode]) btMode = 'all';
+  const n = k => B.filter(modes[k][2]).length, fin = n('SUCCESS') + n('FAILED');
+  $('#btSum').innerHTML = Object.entries(modes).filter(([k]) => k !== 'UNKNOWN' || n(k)).map(([k, [label, col]]) => `<button data-m="${k}" class="${btMode === k ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${n(k)}</b></button>`).join('')
+    + `<span class="sum-x">종료(정상+실패) <b>${fin}/${B.length}</b> · ${B.length ? Math.round(fin / B.length * 100) : 0}%</span>`;
+  const ORD = { FAILED: 0, RUNNING: 1, WAIT: 2, UNKNOWN: 3, SUCCESS: 4 };
+  const R = B.filter(modes[btMode][2]).sort((a, b) => ORD[a.result] - ORD[b.result] || (T(a.plannedAt) ?? T(a.startAt) ?? 0) - (T(b.plannedAt) ?? T(b.startAt) ?? 0));
+  const ex = [...new Set(B.flatMap(b => Object.keys(b.extra || {})))], has = k => B.some(b => b[k]);
+  const cols = [['group', '그룹'], ['plannedAt', '예정'], ['returnCode', 'RC'], ['server', '서버'], ['scenarioId', '시나리오ID'], ['message', '메시지']].filter(([k]) => has(k)).map(([k]) => k);
+  const dur = b => { const a = T(b.startAt); if (!a) return ''; const m = Math.round(((T(b.endAt) ?? now) - a) / 6e4); return Math.floor(m / 60) + ':' + pad(m % 60) + (b.endAt ? '' : '…') };
+  const ds = t => t ? mdhm(T(t)) : '';
+  $('#btList').innerHTML = R.length ? `<table><tr><th>결과</th><th>작업ID</th><th>작업명</th>${cols.includes('group') ? '<th>그룹</th>' : ''}<th>상태</th>${cols.includes('plannedAt') ? '<th>예정</th>' : ''}<th>시작</th><th>종료</th><th>소요</th>
+    ${cols.includes('returnCode') ? '<th>RC</th>' : ''}${cols.includes('server') ? '<th>서버</th>' : ''}${cols.includes('scenarioId') ? '<th>시나리오ID</th>' : ''}${ex.map(k => `<th>${esc(k)}</th>`).join('')}${cols.includes('message') ? '<th>메시지</th>' : ''}</tr>
+    ${R.map(b => { const [label, , cls] = BR[b.result] || BR.UNKNOWN; return `<tr style="${b.result === 'FAILED' ? 'background:#fdecec' : ''}"><td><span class="tag ${cls}">${label}</span></td><td>${esc(b.id)}</td><td class="w">${esc(b.name)}</td>
+      ${cols.includes('group') ? `<td>${esc(b.group)}</td>` : ''}<td>${esc(b.status)}</td>${cols.includes('plannedAt') ? `<td>${ds(b.plannedAt)}</td>` : ''}<td>${ds(b.startAt)}</td><td>${ds(b.endAt)}</td><td>${dur(b)}</td>
+      ${cols.includes('returnCode') ? `<td>${esc(b.returnCode)}</td>` : ''}${cols.includes('server') ? `<td>${esc(b.server)}</td>` : ''}${cols.includes('scenarioId') ? `<td>${esc(b.scenarioId)}</td>` : ''}${ex.map(k => `<td>${esc(b.extra?.[k])}</td>`).join('')}
+      ${cols.includes('message') ? `<td class="w" style="color:#dc2626">${esc(b.message)}</td>` : ''}</tr>` }).join('')}</table>`
+    : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 배치가 없습니다.</div>';
+}
+$('#btQ').oninput = $('#btG').onchange = renderBatch;
+$('#btSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { btMode = b.dataset.m; renderBatch() } };
+$('#btNow').onclick = () => loadBatches(true);
+setInterval(() => { if (location.hash === '#batch' && $('#btAuto').checked) loadBatches() }, 60000);
 function renderEdit() {
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
