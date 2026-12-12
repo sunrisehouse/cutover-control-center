@@ -33,7 +33,7 @@ import java.util.List;
  * }
  * }</pre>
  *
- * Put the class under package com.cutover (or a sub package) so Spring finds it.
+ * Put the class under package com.cutover, or list its package in cutover.scan-packages (db.yml).
  * If it throws, the screen keeps the last list and shows the error message.
  */
 public interface DefectSource {

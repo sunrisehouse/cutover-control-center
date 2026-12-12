@@ -14,6 +14,10 @@ datasource:
     password: ""
     # driver-class-name: oracle.jdbc.OracleDriver
 
+# 다른 모듈의 구현 클래스·조회 클래스 패키지 (쉼표로 여러 개). 이 프로젝트 패키지는 바꿀 필요 없음
+# cutover:
+#   scan-packages: com.example.alm, com.example.batch
+
 # 이 서비스 DB 위치를 바꾸려면:
 # spring:
 #   datasource:

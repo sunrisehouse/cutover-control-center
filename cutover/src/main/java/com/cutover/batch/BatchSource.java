@@ -29,7 +29,7 @@ import java.util.List;
  * }
  * }</pre>
  *
- * Put the class under package com.cutover (or a sub package) so Spring finds it.
+ * Put the class under package com.cutover, or list its package in cutover.scan-packages (db.yml).
  */
 public interface BatchSource {
 
