@@ -11,6 +11,14 @@ spring:
     init:
       mode: always
 
+# ALM DB (only created when url is set). Add the JDBC driver to build.gradle (runtimeOnly ...).
+# datasource:
+#   alm:
+#     url: jdbc:oracle:thin:@host:1521/SERVICE
+#     username: user
+#     password: pass
+#     driver-class-name: oracle.jdbc.OracleDriver
+
 # logging:
 #   file:
 #     name: ./logs/cutover.log
