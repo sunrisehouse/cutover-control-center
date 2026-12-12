@@ -1,1 +1,17 @@
+// NEXUS_URL (gradle.properties) 이 있으면 플러그인·라이브러리를 모두 그 저장소에서만 받음 (폐쇄망)
+// 없으면 인터넷(Maven Central, Gradle Plugin Portal) 사용
+pluginManagement {
+    def nexus = settings.providers.gradleProperty('NEXUS_URL').orNull
+    repositories {
+        if (nexus) maven { url = nexus } else gradlePluginPortal()
+    }
+}
+
+def nexus = providers.gradleProperty('NEXUS_URL').orNull
+dependencyResolutionManagement {
+    repositories {
+        if (nexus) maven { url = nexus } else mavenCentral()
+    }
+}
+
 rootProject.name = 'cutover-control-center'
