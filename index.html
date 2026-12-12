@@ -16,25 +16,9 @@ button{font:inherit;padding:5px 12px;border:1px solid #c5ccd8;background:#fff;bo
 button.pri{background:#2f6fed;border-color:#2f6fed;color:#fff}
 input,select,textarea{font:inherit;border:1px solid #c5ccd8;border-radius:4px;padding:5px 8px;background:#fff}
 .box{background:#fff;border:1px solid #dde2ea;border-radius:6px;padding:12px;margin-bottom:12px}
-.kpis{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
-.kpi{background:#fff;border:1px solid #dde2ea;border-radius:6px;padding:8px 14px;min-width:92px}
-.kpi small{color:#6b7488;display:block}.kpi b{font-size:20px}
-.kpi.big{flex:1;min-width:260px}
-.bar{height:8px;background:#e6e9ef;border-radius:4px;overflow:hidden;display:flex}
-.bar i{display:block;height:100%}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 textarea{width:100%;height:110px;resize:vertical}
 #unmatched{color:#b54708;font-size:12px;white-space:pre-wrap;max-height:120px;overflow:auto}
-.tabs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
-.flow{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
-.col{flex:0 0 250px;background:#e9edf3;border-radius:6px;padding:8px}
-.col h4{margin:0 0 2px;font-size:13px}.col .sub{color:#5b6478;font-size:12px;margin-bottom:6px}
-.col.cur{outline:2px solid #2f6fed}
-.card{background:#fff;border-left:4px solid #a0a8b8;border-radius:4px;padding:6px 8px;margin-top:6px;cursor:pointer;box-shadow:0 1px 2px #0001}
-.card .t{display:flex;justify-content:space-between;font-weight:bold;font-size:12px}
-.card .m{color:#5b6478;font-size:12px}
-.st-wait{border-color:#a0a8b8}.st-run{border-color:#2f6fed;background:#eef4ff}
-.st-done{border-color:#16a34a;background:#f0fbf3}.st-issue{border-color:#dc2626;background:#fff1f1}
 .gantt{position:relative;margin-top:6px}
 .g-row{display:flex;align-items:center;height:34px;border-top:1px solid #eef0f4}
 .g-lab{flex:0 0 230px;padding-right:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -43,7 +27,6 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-plan{position:absolute;top:7px;height:10px;background:#dfe3ea;border-radius:4px;min-width:3px}
 .g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
 .g-row.sub{height:26px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
-.slot{margin-top:8px;font-size:11px;color:#5b6478;font-weight:bold}
 .g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
 .g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
@@ -51,8 +34,6 @@ textarea{width:100%;height:110px;resize:vertical}
 .g-now{position:absolute;top:-4px;bottom:0;border-left:2px solid #dc2626;z-index:1}
 .g-leg{display:flex;gap:12px;color:#5b6478;font-size:12px;flex-wrap:wrap}
 .g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:4px;vertical-align:middle}
-.viol{box-shadow:inset 0 0 0 2px #dc2626}
-.late{box-shadow:inset 0 0 0 2px #f59e0b}
 .tag{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;color:#fff;background:#a0a8b8}
 .tag.pre{background:#6b7488}.tag.ready{background:#0d9488}
 .tag.run{background:#2f6fed}.tag.done{background:#16a34a}.tag.issue{background:#dc2626}.tag.late{background:#f59e0b}
@@ -69,23 +50,13 @@ dialog::backdrop{background:#0005}
 <body>
 <header>
   <b>이행 시나리오 상황판</b><span id="meta"></span>
+  <button class="pri" id="openChat">채팅 반영</button>
   <nav><a href="#" id="navBoard">상황판</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
 <main id="board">
-  <div class="kpis" id="kpis"></div>
-  <div class="box" id="gantt" style="margin-top:12px"></div>
-  <div class="box" style="margin-top:12px">
-    <textarea id="chat" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
-    <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
-    <div id="unmatched"></div>
-  </div>
-  <div class="row tabs" style="margin-bottom:10px">
-    <button data-v="flow" class="on">프로세스</button><button data-v="table">목록</button><button data-v="log">로그</button>
-    <select id="fStatus"><option value="">전체 상태</option><option value="wait">대기</option><option value="run">진행</option><option value="done">완료</option><option value="issue">이슈</option><option value="late">지연</option><option value="viol">선행위반</option><option value="blk">선행대기</option><option value="ready">착수가능</option></select>
-    <input id="fText" placeholder="ID·팀·담당자·작업 검색">
-  </div>
-  <div id="view"></div>
+  <div class="box" id="gantt"></div>
+  <div class="box" id="running"></div>
 </main>
 
 <main id="admin" hidden>
@@ -107,6 +78,12 @@ dialog::backdrop{background:#0005}
   </div>
 </main>
 
+<dialog id="chatDlg" style="width:min(820px,95vw)">
+  <b>채팅방 메시지 붙여넣기</b>
+  <textarea id="chat" style="height:200px;margin-top:8px" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
+  <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span><button style="margin-left:auto" onclick="chatDlg.close()">닫기</button></div>
+  <div id="unmatched"></div>
+</dialog>
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="dlg.close()">닫기</button></div></dialog>
 
 <script>
@@ -114,7 +91,7 @@ const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 let S = load('ccc.scenario', []), E = load('ccc.events', []), META = load('ccc.meta', {});
-let view = 'flow', draft = null, book = null; const openG = new Set();
+let draft = null, book = null; const openG = new Set();
 const persist = () => { localStorage.setItem('ccc.scenario', JSON.stringify(S)); localStorage.setItem('ccc.events', JSON.stringify(E)); localStorage.setItem('ccc.meta', JSON.stringify(META)) };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -298,12 +275,6 @@ function derive() {
   }
   return R;
 }
-function filtered(D) {
-  const f = $('#fStatus').value, q = $('#fText').value.trim().toLowerCase();
-  return D.filter(d => (!f || (f === 'late' ? d.late : f === 'viol' ? d.viol : f === 'blk' ? d.status === 'wait' && d.blk.length : f === 'ready' ? d.ready : d.status === f)) &&
-    (!q || [d.id, d.team, d.rep, d.chk, d.task].join(' ').toLowerCase().includes(q)));
-}
-
 /* ---------- 렌더 ---------- */
 function render() {
   const admin = location.hash === '#admin';
@@ -311,41 +282,18 @@ function render() {
   $('#navBoard').className = admin ? '' : 'on'; $('#navAdmin').className = admin ? 'on' : '';
   $('#meta').textContent = META.file ? `${META.file} · ${META.sheet} · ${S.length}건 · 저장 ${mdhm(META.at)}` : '시나리오 없음 → 관리자에서 업로드';
   if (admin) return;
-  if (!S.length) { $('#kpis').innerHTML = $('#gantt').innerHTML = ''; $('#view').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; return }
-  const D = derive(), cnt = k => D.filter(d => d.status === k).length, n = D.length;
-  const lateN = D.filter(d => d.late).length, pct = Math.round(cnt('done') / n * 100);
-  const stages = groupStages(D), running = stages.filter(g => g.status === 'run' || g.status === 'issue');
-  const cur = new Set((running.length ? running : stages.filter(g => g.status === 'wait').slice(0, 1)).map(g => g.id));
-  $('#kpis').innerHTML = `
-    <div class="kpi big"><small>전체 진척률 ${running.length ? `· 진행 중 단계 <b>${running.map(g => esc(g.id)).join(', ')}</b>${running.length > 1 ? ` (병렬 ${running.length})` : ''}` : cur.size ? '· 다음 단계 <b>' + esc([...cur][0]) + '</b>' : '· 전 단계 완료'}</small><b>${pct}%</b>
-      <div class="bar" style="margin-top:6px">${['done', 'run', 'issue'].map(k => `<i class="tag ${k}" style="width:${cnt(k) / n * 100}%;border-radius:0;padding:0"></i>`).join('')}</div></div>
-    ${[['전체', n], ['완료', cnt('done')], ['진행', cnt('run')], ['이슈', cnt('issue')], ['대기', cnt('wait')], ['지연', lateN], ['선행위반', D.filter(d => d.viol).length]]
-      .map(([l, v]) => `<div class="kpi"><small>${l}</small><b style="color:${{ 완료: '#16a34a', 진행: '#2f6fed', 이슈: '#dc2626', 지연: '#d97706', 선행위반: '#dc2626' }[l] || ''}">${v}</b></div>`).join('')}
-    <div class="kpi"><small>현재 시각</small><b>${hm(Date.now())}</b></div>`;
-  renderGantt(stages);
-  document.querySelectorAll('.tabs [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
-  const F = filtered(D);
-  if (view === 'flow') {
-    $('#view').innerHTML = '<div class="flow">' + groupStages(F).map(g => {
-      const all = stages.find(x => x.id === g.id), done = all.items.filter(d => d.status === 'done').length;
-      return `<div class="col ${cur.has(g.id) ? 'cur' : ''}">
-        <h4>${esc(g.id)} <span class="tag ${all.status}">${ST[all.status]}</span>${all.late ? ' <span class="tag late">지연</span>' : ''}</h4>
-        <div class="sub">${esc(g.head?.task || '')}<br>계획 ${hm(all.start)}~${hm(all.end)} · ${done}/${all.items.length} 완료</div>
-        <div class="bar"><i class="tag done" style="width:${done / all.items.length * 100}%;padding:0"></i></div>
-        ${slots(g.items)}</div>`;
-    }).join('') + '</div>';
-  } else if (view === 'table') {
-    $('#view').innerHTML = `<div class="scroll"><table><tr><th>상태</th><th>시나리오ID</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 완료</th><th>지연(분)</th><th>선행</th></tr>
-      ${F.map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td><td>${esc(d.id)}</td><td>${esc(d.team)}</td><td>${esc(d.rep)}</td><td>${esc(d.chk)}</td><td class="w">${esc(d.task)}</td>
-        <td>${mdhm(d.start)}</td><td>${mdhm(d.end)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.ad)}</td><td style="color:${d.delay > 0 ? '#dc2626' : ''}">${d.delay ?? ''}</td><td>${d.preds.length ? `${d.preds.length - d.blk.length}/${d.preds.length} 완료` : ''}</td></tr>`).join('')}</table></div>`;
-  } else {
-    const keys = new Set(F.map(d => d.key)), name = Object.fromEntries(S.map(s => [s.key, s]));
-    const L = E.map((e, i) => ({ ...e, i })).filter(e => keys.has(e.k)).sort((a, b) => b.t - a.t);
-    $('#view').innerHTML = `<div class="scroll"><table><tr><th>시각</th><th>상태</th><th>시나리오ID</th><th>담당</th><th>원문</th></tr>
-      ${L.map(e => `<tr data-k="${esc(e.k)}" style="cursor:pointer"><td>${mdhm(e.t)}</td><td><span class="tag ${e.s}">${ST[e.s]}</span></td><td>${esc(name[e.k].id)}</td><td>${esc(name[e.k].team)} ${esc(name[e.k].rep)}</td><td class="w">${esc(e.txt)}</td></tr>`).join('')}</table></div>`;
-  }
+  if (!S.length) { $('#gantt').innerHTML = '관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.'; $('#running').innerHTML = ''; return }
+  const D = derive(), done = D.filter(d => d.status === 'done').length, now = Date.now();
+  renderGantt(groupStages(D), `전체 ${Math.round(done / D.length * 100)}% (${done}/${D.length})`);
+  const R = D.filter(d => d.status === 'run' || d.status === 'issue').sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
+  $('#running').innerHTML = `<b>진행 중 작업 (${R.length})</b>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
+    <tr><th>상태</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>시작</th><th>계획 종료</th><th>남은 시간</th></tr>
+    ${R.map(d => { const left = d.end != null ? Math.round((d.end - now) / 6e4) : null; return `<tr data-k="${esc(d.key)}" style="cursor:pointer">
+      <td>${tag(d)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.as)}</td><td>${hm(d.end)}</td>
+      <td style="color:${left < 0 ? '#dc2626' : ''}">${left == null ? '' : left < 0 ? -left + '분 초과' : left + '분'}</td></tr>` }).join('')}</table></div>`
+    : '<div style="color:#6b7488;margin-top:6px">진행 중인 작업이 없습니다.</div>');
 }
-function renderGantt(stages) {
+function renderGantt(stages, summary) {
   const lv2 = stages.filter(g => g.head && g.head.level.replace(/\.0$/, '') === '2');
   const G = (lv2.length ? lv2 : stages).map(g => {
     return g;
@@ -363,7 +311,7 @@ function renderGantt(stages) {
   const color = g => g.late && g.status !== 'issue' ? '#f59e0b' : { done: '#16a34a', run: '#2f6fed', issue: '#dc2626', wait: '#a0a8b8' }[g.status];
   const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
-  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 2 · 시간 기준)</b>
+  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span></b>
     <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row" data-g="${esc(g.id)}" style="cursor:pointer" title="${esc(g.id)} ${esc(g.head?.task || '')}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
@@ -402,15 +350,7 @@ function groupStages(D) {
     return g;
   }).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
 }
-const slots = items => {
-  const m = new Map(); items.forEach(d => { const k = d.start ?? 'x'; m.has(k) || m.set(k, []); m.get(k).push(d) });
-  return [...m].map(([t, L]) => `<div class="slot">${t === 'x' ? '시각 미정' : hm(t) + ' 시작'}${L.length > 1 ? ` · 병렬 ${L.length}` : ''}</div>${L.map(card).join('')}`).join('');
-};
 const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
-const card = d => `<div class="card st-${d.status} ${d.late ? 'late' : ''} ${d.viol ? 'viol' : ''}" data-k="${esc(d.key)}">
-  <div class="t"><span>${esc(d.id)}</span><span>${hm(d.start)}~${hm(d.end)}</span></div>
-  <div class="m">${esc(d.team)} · ${esc(d.rep)}</div><div>${esc(d.task)}</div>
-  <div class="m">${tag(d)} ${d.as ? '시작 ' + hm(d.as) : ''} ${d.ad ? '· 완료 ' + hm(d.ad) : ''}</div></div>`;
 
 function openDetail(key) {
   const d = derive().find(x => x.key === key); if (!d) return;
@@ -445,9 +385,8 @@ $('#apply').onclick = () => {
   if (add.length) $('#chat').value = '';
   render();
 };
-document.querySelectorAll('.tabs [data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; render() });
-$('#fStatus').onchange = $('#fText').oninput = render;
-$('#view').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
+$('#openChat').onclick = () => { $('#result').textContent = $('#unmatched').textContent = ''; chatDlg.showModal(); $('#chat').focus() };
+$('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
 
 function showDraft(rows, file, sheet) {
   try {
@@ -489,7 +428,7 @@ $('#export').onclick = () => {
 };
 addEventListener('hashchange', render);
 addEventListener('storage', () => { S = load('ccc.scenario', []); E = load('ccc.events', []); META = load('ccc.meta', {}); render() });
-setInterval(() => { if (!$('#dlg').open) render() }, 30000);
+setInterval(() => { if (!$('#dlg').open && !$('#chatDlg').open) render() }, 30000);
 render();
 </script>
 </body>
