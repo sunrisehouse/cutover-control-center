@@ -223,9 +223,9 @@ function buildRows(rows, h, col) {
     const g = k => col[k] == null ? '' : String(r[col[k]] ?? '').trim() === '' ? '' : r[col[k]];
     const id = String(g('id')).trim();
     if (!id) continue;
-    // 시작일자·시작시간이 비어 있으면 병합셀 아랫줄 → 윗줄 일정을 그대로 사용 (종료일 수식이 '00년 01월 00일'로 나와도 무시)
+    // 시작일자가 비었거나 '00년 01월 00일'(병합셀 아래 가려진 칸의 0)이면 병합셀 아랫줄 → 윗줄 일정을 그대로 사용
     let v = { sd: g('sd'), st: g('st'), dur: g('dur'), ed: g('ed'), et: g('et') };
-    if (v.sd === '' && v.st === '') v = { ...last };
+    if (toDay(v.sd) == null) v = { ...last };
     else { for (const k in v) if (v[k] === '') v[k] = last[k] ?? ''; last = v }
     const sd = toDay(v.sd), st = toMin(v.st), dur = toMin(v.dur), edv = toDay(v.ed), ed = edv ?? sd, et = edv != null || v.ed === '' ? toMin(v.et) : null;
     const start = sd != null && st != null ? sd + st * 6e4 : null;
