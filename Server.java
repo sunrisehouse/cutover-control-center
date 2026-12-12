@@ -10,11 +10,12 @@ import java.sql.*;
 import java.util.concurrent.Executors;
 
 /**
- * 이행 시나리오 상황판 서버 (JDK 11+, H2 jar 필요)
+ * Cutover scenario board server (target: JDK 17, needs the H2 jar)
  *
- * 실행: java -cp h2-2.3.232.jar Server.java [포트]   (기본 8080)
- * 접속: http://<이 PC 주소>:8080
- * DB 파일: 실행한 폴더의 cutover.mv.db
+ * Run:  java -cp h2-2.3.232.jar Server.java [port]   (default 8080)
+ * Open: http://<this PC address>:8080
+ * DB file: cutover.mv.db in the folder it runs from (keep this file source ASCII-only:
+ * JDK 17 on Korean Windows reads sources as MS949)
  */
 public class Server {
     static Connection db;
@@ -47,23 +48,23 @@ public class Server {
             int added = 0;
             synchronized (db) {
                 switch (path) {
-                    case "/api/events": // 한 줄에 하나: 키 \t 상태 \t 시각(ms) \t 출처 \t 원문 (중복은 무시)
+                    case "/api/events": // one per line: key \t status \t time(ms) \t source \t text (duplicates ignored)
                         for (String line : body.split("\n")) {
                             String[] f = line.split("\t", 5);
                             if (f.length < 5) continue;
                             try (PreparedStatement ps = db.prepareStatement("INSERT INTO events (k, s, t, src, txt) VALUES (?, ?, ?, ?, ?)")) {
                                 ps.setString(1, f[0]); ps.setString(2, f[1]); ps.setLong(3, Long.parseLong(f[2])); ps.setString(4, f[3]); ps.setString(5, f[4]);
                                 added += ps.executeUpdate();
-                            } catch (SQLIntegrityConstraintViolationException dup) { /* 이미 있음 */ }
+                            } catch (SQLIntegrityConstraintViolationException dup) { /* already stored */ }
                         }
                         break;
-                    case "/api/events/delete": // 쉼표로 구분된 id 목록
+                    case "/api/events/delete": // comma-separated ids
                         for (String id : body.split(",")) if (!id.isBlank()) update("DELETE FROM events WHERE id = ?", Long.parseLong(id.trim()));
                         break;
                     case "/api/events/reset":
                         update("DELETE FROM events");
                         break;
-                    case "/api/scenario": // {"scenario":[...],"meta":{...}} 를 그대로 저장
+                    case "/api/scenario": // stores {"scenario":[...],"meta":{...}} as is
                         update("MERGE INTO kv (k, v) KEY (k) VALUES ('data', ?)", body);
                         break;
                     default:
