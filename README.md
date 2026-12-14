@@ -440,7 +440,7 @@ robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF d
 | "서버에 연결할 수 없습니다" | `index.html` 을 파일로 직접 열었는지 — 서버 주소(`http://서버:8080`)로 접속해야 합니다 |
 | 다른 PC 에서 접속 안 됨 | 서버 PC 방화벽에서 8080 포트 허용 |
 | 빌드 시 라이브러리를 못 받음 | `NEXUS_URL` 설정(사용자 gradle.properties), Gradle 본체 다운로드 주소 |
-| `Could not resolve ... spring-boot-gradle-plugin` | Nexus 에 있는 3.5.x 버전으로 `cutover/build.gradle` 의 버전 변경 |
+| `Could not find ... spring-boot-gradle-plugin:3.5.13` | 사내 Nexus 에 그 버전이 없습니다. 같은 프로젝트의 다른 Spring Boot 모듈이 쓰는 버전(Nexus 에 있는 버전)을 루트 `gradle.properties` 에 `springBootVersion=3.x.x` 로 적습니다 (2.7.x ~ 3.x 동작). `cutover/build.gradle` 은 고치지 않아도 됩니다 |
 | 엑셀 업로드가 안 됨 | DRM 파일입니다 — 엑셀에서 복사해 ① 칸에 붙여넣기 |
 | 시작시간이 비거나 `00년 01월 00일` | 병합 셀입니다 — 윗행 일정을 이어받으므로 정상 |
 | 채팅이 "미처리"로 빠짐 | 시나리오ID 가 등록돼 있는지, 상태 단어(시작·완료·오류 등)가 있는지 |

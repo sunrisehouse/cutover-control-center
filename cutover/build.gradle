@@ -1,5 +1,8 @@
 // 상황판 모듈 (Spring Boot 앱). 다른 멀티모듈 프로젝트에 이 폴더째 넣고 settings.gradle 에 include 'cutover' 하면 됩니다.
 buildscript {
+    // Spring Boot 버전: gradle.properties 의 springBootVersion (사내 Nexus 에 있는 버전), 없으면 3.5.13
+    // 같은 프로젝트의 다른 Spring Boot 모듈과 같은 버전을 쓰면 됩니다. 2.7.x ~ 3.x 모두 동작합니다.
+    ext.bootVersion = findProperty('springBootVersion') ?: '3.5.13'
     repositories {
         // 1) NEXUS_URL  2) 상위 프로젝트(allprojects)에 등록된 Maven 저장소  3) Maven Central
         def nexus = findProperty('NEXUS_URL')
@@ -9,7 +12,7 @@ buildscript {
         else mavenCentral()
     }
     dependencies {
-        classpath 'org.springframework.boot:spring-boot-gradle-plugin:3.5.13'
+        classpath "org.springframework.boot:spring-boot-gradle-plugin:${bootVersion}"
     }
 }
 
