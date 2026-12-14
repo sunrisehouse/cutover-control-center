@@ -592,11 +592,9 @@ function renderGantt(box, all, summary, title) {
     });
   }
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
-  const schs = SCH.length > 1 ? `<span class="seg schs">${[['', '전체 시나리오'], ...SCH.map(x => [x.name, x.name])].map(([v, t]) => `<button data-s="${esc(v)}" class="${VIEW === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span>` : '';
-  const sel = schs + `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
   const bindSel = () => box.querySelectorAll('.seg button').forEach(b => b.onclick = e => {
     e.stopPropagation();
-    if (b.dataset.s != null) { $('#schSel').value = b.dataset.s; return $('#schSel').onchange() }
     gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
   const head = (title ? `<span style="color:var(--accent-h)">${esc(title)}</span> · ` : '') + '단계별 진행';
   if (!ts.length) { box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head}</b>${sel}</div><div style="color:var(--ink-3);margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
