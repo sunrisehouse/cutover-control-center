@@ -56,6 +56,9 @@ summary{cursor:pointer}
 .g-plan{position:absolute;top:8px;height:9px;background:var(--plan);border-radius:4px;min-width:3px}
 .g-act{position:absolute;top:20px;height:7px;border-radius:4px;min-width:6px}
 .g-row.sub{height:30px;background:var(--s2);font-size:12px}.g-row.sub:hover{background:var(--s2)}.g-row.sub .g-plan{top:6px;height:7px}.g-row.sub .g-act{top:15px;height:6px}
+.step{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-weight:600;color:var(--ink)}
+.step .no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px}
+.hint{color:var(--ink-3);margin:0 0 6px}
 .seg{margin-left:12px;display:inline-flex;gap:2px;padding:2px;background:var(--s3);border:1px solid var(--line);border-radius:999px;vertical-align:middle}
 .seg button{border:0;border-radius:999px;padding:3px 12px;background:transparent;color:var(--ink-3);font-weight:500}
 .seg button:hover{color:var(--ink);background:var(--s2)}
@@ -139,16 +142,24 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 
 <main id="admin" hidden>
   <div class="box">
-    <h3 style="margin-top:0">1. 시나리오 등록 (엑셀 복사 → 붙여넣기)</h3>
-    <p style="color:var(--ink-3);margin:0 0 6px">엑셀 시나리오 시트에서 <b>Ctrl+A → Ctrl+C</b> 한 뒤 아래 칸에 <b>Ctrl+V</b> 하세요. 헤더(시나리오ID·Level 등) 행이 포함되면 제목 행이 같이 들어와도 됩니다.</p>
-    <textarea id="tsv" style="height:140px" placeholder="여기에 엑셀 내용을 붙여넣으세요"></textarea>
-    <div class="row" style="margin-top:8px"><span style="color:var(--ink-3)">파일에서 읽기</span>
-      <select id="srvFile" title="서버 import 폴더의 파일"></select><button id="srvLoad">서버 폴더에서 불러오기</button>
-      <span style="color:var(--ink-4)">또는</span><input type="file" id="file" accept=".xlsx,.xlsm,.txt,.tsv,.csv" title="내 PC 파일 (DRM 없는 xlsx, 또는 텍스트로 저장한 txt·tsv·csv)"><select id="sheet" hidden></select></div>
-    <div id="srvDir" style="color:var(--ink-4);font-size:12px;margin-top:4px"></div>
-    <div id="preview" style="color:var(--ink-3);margin-top:10px">붙여넣으면 미리보기가 나옵니다.</div>
-    <div class="row" style="margin-top:8px"><label>일정 이름 <input id="schName" list="schList" placeholder="예) 본이행" style="width:200px"></label><datalist id="schList"></datalist>
-      <button class="pri" id="save" disabled>시나리오 저장</button><span style="color:var(--ink-3)">같은 이름이면 그 일정을 교체, 새 이름이면 일정 추가</span></div>
+    <h3 style="margin-top:0">1. 시나리오 등록</h3>
+    <div class="step"><span class="no">1</span>가져오는 방법
+      <div class="seg" id="srcTabs"><button data-t="paste" class="on">엑셀 붙여넣기</button><button data-t="srv">서버 폴더 파일</button><button data-t="pc">내 PC 파일</button></div></div>
+    <div class="src" data-t="paste">
+      <p class="hint">엑셀 시나리오 시트에서 <b>Ctrl+A → Ctrl+C</b> 한 뒤 아래 칸에 <b>Ctrl+V</b> 하세요.</p>
+      <textarea id="tsv" style="height:140px" placeholder="여기에 엑셀 내용을 붙여넣으세요"></textarea></div>
+    <div class="src" data-t="srv" hidden>
+      <p class="hint" id="srvDir">서버 import 폴더에 넣은 파일을 불러옵니다. 보안 프로그램에 막히지 않습니다.</p>
+      <div class="row"><select id="srvFile" style="min-width:260px"></select><button id="srvLoad">불러오기</button></div></div>
+    <div class="src" data-t="pc" hidden>
+      <p class="hint">DRM 없는 엑셀(xlsx), 또는 엑셀에서 <b>텍스트(탭으로 분리)</b>로 저장한 txt·tsv, csv 파일을 고르세요.</p>
+      <input type="file" id="file" accept=".xlsx,.xlsm,.txt,.tsv,.csv"></div>
+    <div class="step"><span class="no">2</span>미리보기 <select id="sheet" hidden title="시트 선택"></select></div>
+    <div id="preview" style="color:var(--ink-3)">위에서 시나리오를 넣으면 미리보기가 나옵니다.</div>
+    <div class="step"><span class="no">3</span>일정 이름을 정해 저장</div>
+    <div class="row"><input id="schName" list="schList" placeholder="예) 본이행" style="width:200px"><datalist id="schList"></datalist>
+      <button class="pri" id="save" disabled>시나리오 저장</button><span class="hint" style="margin:0">같은 이름이면 그 일정을 교체, 새 이름이면 일정 추가</span></div>
+    <div class="step"><span class="no" style="background:var(--s4);color:var(--ink-3)">≡</span>등록된 일정</div>
     <div id="schInfo" style="margin-top:10px"></div>
   </div>
   <div class="box">
@@ -828,19 +839,25 @@ async function loadScenarioFile(name, buf) {
 const fileErr = err => $('#preview').innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
 $('#file').onchange = async e => { const f = e.target.files[0]; if (f) loadScenarioFile(f.name, await f.arrayBuffer()).catch(fileErr) };
 const srvGet = async name => { const r = await fetch('/api/files/raw?name=' + encodeURIComponent(name)); if (!r.ok) throw Error('파일을 읽지 못했습니다: ' + name); return r.arrayBuffer() };
+document.querySelectorAll('#srcTabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#srcTabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.src').forEach(x => x.hidden = x.dataset.t !== b.dataset.t);
+  localStorage.setItem('srcTab', b.dataset.t);
+});
+document.querySelector(`#srcTabs button[data-t="${localStorage.getItem('srcTab') || 'paste'}"]`)?.click();
 async function loadSrvList() {
   const r = await api('/api/files').catch(() => null); if (!r) return;
   const opt = f => `<option value="${esc(f.name)}">${esc(f.name)} (${Math.max(1, Math.round(f.size / 1024))}KB · ${mdhm(f.modified)})</option>`;
   const none = '<option value="">(파일 없음)</option>';
   $('#srvFile').innerHTML = r.files.map(opt).join('') || none;
   $('#srvChat').innerHTML = r.files.filter(f => /\.(txt|tsv|csv)$/i.test(f.name)).map(opt).join('') || none;
-  $('#srvDir').textContent = '서버 폴더: ' + r.dir + ' — 이 폴더에 파일을 넣으면 목록에 나옵니다.';
+  $('#srvDir').innerHTML = '서버 폴더 <b>' + esc(r.dir) + '</b> 에 파일을 넣으면 아래 목록에 나옵니다. 보안 프로그램에 막히지 않습니다.';
 }
 $('#srvLoad').onclick = async () => { const n = $('#srvFile').value; if (!n) return loadSrvList(); loadScenarioFile(n, await srvGet(n)).catch(fileErr) };
 $('#srvChatLoad').onclick = async () => { const n = $('#srvChat').value; if (!n) return loadSrvList(); $('#chat').value = decodeText(await srvGet(n)) };
 $('#chatFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#chat').value = decodeText(await f.arrayBuffer()) };
 $('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
-$('#tsv').oninput = () => $('#tsv').value.trim() ? showDraft(readTsv($('#tsv').value), '엑셀 붙여넣기', '') : ($('#preview').textContent = '붙여넣으면 미리보기가 나옵니다.', $('#save').disabled = true);
+$('#tsv').oninput = () => $('#tsv').value.trim() ? showDraft(readTsv($('#tsv').value), '엑셀 붙여넣기', '') : ($('#preview').textContent = '위에서 시나리오를 넣으면 미리보기가 나옵니다.', $('#save').disabled = true);
 // 일정에 저장: 이력 키 앞에 일정 이름을 붙여 일정끼리 겹치지 않게 함. 같은 일정을 교체하면 맞는 작업의 이력은 새 키로 옮김
 const baseKey = k => k.replace(/^.*?::/, '');
 $('#save').onclick = async () => {
