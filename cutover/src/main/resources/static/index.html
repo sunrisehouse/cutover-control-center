@@ -518,9 +518,14 @@ function render() {
   if (!S.length) { $('#gantt').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; $('#running').innerHTML = ''; return }
   const groups = bySch(), D = groups.flatMap(([, x]) => x), T = D.filter(d => !lvOf(d)), now = Date.now();
   const pct = L => { const t = L.filter(d => !lvOf(d)), n = t.filter(d => d.status === 'done').length; return `작업 ${t.length ? Math.round(n / t.length * 100) : 0}% (${n}/${t.length})` };
-  // 일정마다 막대 그래프 하나 (시간축도 일정마다 따로)
-  $('#gantt').innerHTML = groups.map((_, i) => `<div class="box" id="gantt${i}"></div>`).join('');
-  groups.forEach(([name, L], i) => renderGantt($('#gantt' + i), buildTree(L), pct(L), groups.length > 1 || SCH.length > 1 ? name : ''));
+  // 그래프는 하나. 전체 시나리오면 시나리오가 맨 위 줄(눌러서 Level 1·2 펼침), 하나를 고르면 그 시나리오의 Level 1·2
+  $('#gantt').innerHTML = '<div class="box" id="gantt0"></div>';
+  const tree = groups.length > 1 ? groups.flatMap(([name, L]) => {
+    const sg = node([{ key: '', id: '', task: name, status: 'wait', ev: [] }], L.filter(d => !lvOf(d)), 0);
+    Object.assign(sg, { gid: 'sch|' + name, key: '', id: '', task: name, sch: true });
+    return [sg, ...buildTree(L).map(g => ({ ...g, gid: name + '|' + g.gid, depth: g.depth + 1, schName: name }))];
+  }) : buildTree(D);
+  renderGantt($('#gantt0'), tree, pct(D), '');
   const R = T.filter(d => d.status === 'run' || d.status === 'issue').sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
   $('#running').innerHTML = `<b>진행 중 작업 (${R.length})</b>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
@@ -577,34 +582,41 @@ function node(hs, items, depth) {
 }
 function renderGantt(box, all, summary, title) {
   const G = [], live = g => g.status === 'run' || g.status === 'issue';
-  let open = true, parent = null;
-  if (gview === 'run') for (const g of all) { if (live(g)) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
-  else for (const g of all) {
-    if (g.depth === 0) {
-      parent = all[all.indexOf(g) + 1]?.depth === 1 ? g : null;
-      g.kids = 0; open = fold[g.gid] ?? (g.status === 'run' || g.status === 'issue'); g.open = open; G.push(g);
-    } else { if (parent) parent.kids++; if (open) G.push(g) }
+  if (gview === 'run') for (const g of all) { if (live(g) && !g.sch) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
+  else { const st = []; // st: 위 단계들 (펼침 여부)
+    all.forEach((g, i) => {
+      while (st.length && st.at(-1).depth >= g.depth) st.pop();
+      g.kids = all[i + 1]?.depth > g.depth ? 1 : 0; g.open = g.kids ? (fold[g.gid] ?? (!g.sch && live(g))) : false; // 시나리오 줄은 눌러야 펼침
+      if (st.every(x => x.open)) G.push(g);
+      st.push(g);
+    });
   }
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
-  const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-  const bindSel = () => box.querySelectorAll('.seg button').forEach(b => b.onclick = e => { e.stopPropagation(); gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
+  const schs = SCH.length > 1 ? `<span class="seg schs">${[['', '전체 시나리오'], ...SCH.map(x => [x.name, x.name])].map(([v, t]) => `<button data-s="${esc(v)}" class="${VIEW === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span>` : '';
+  const sel = schs + `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  const bindSel = () => box.querySelectorAll('.seg button').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (b.dataset.s != null) { $('#schSel').value = b.dataset.s; return $('#schSel').onchange() }
+    gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
   const head = (title ? `<span style="color:var(--accent-h)">${esc(title)}</span> · ` : '') + '단계별 진행';
   if (!ts.length) { box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head}</b>${sel}</div><div style="color:var(--ink-3);margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
   // 현재 시각이 일정 근처(앞뒤 12시간)일 때만 범위에 넣음 — 다른 날 일정은 막대가 눌리지 않게
   const showNow = now > t0 - 432e5 && now < t1 + 432e5; if (showNow) { t0 = Math.min(t0, now); t1 = Math.max(t1, now) }
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
-  const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360].find(s => span / s <= 10) || 720;
+  const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].find(s => span / s <= 10) || 20160;
   const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
   const color = g => g.late && g.status !== 'issue' ? 'var(--amber)' : { done: 'var(--green)', run: 'var(--blue)', issue: 'var(--red)', wait: 'var(--gray)' }[g.status];
-  const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
+  const tz = new Date(t0).getTimezoneOffset() * 6e4, ticks = []; // 하루 이상 간격은 자정 기준
+  for (let t = Math.ceil((t0 - tz) / (step * 6e4)) * step * 6e4 + tz; t <= t1; t += step * 6e4) ticks.push(t);
+  const tl = t => step >= 1440 ? `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}` : span > 1440 && ticks[0] !== t && new Date(t).getHours() + new Date(t).getMinutes() ? hm(t) : span > 1440 ? mdhm(t) : hm(t);
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
   box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head} (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
     <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--red)"></i>이슈</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
-    <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
+    <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${tl(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk">${showNow ? `<span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span>` : `<span style="color:var(--ink-4);font-size:11px">${mdhm(t0)} ~ ${mdhm(t1)}</span>`}</div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.kids ? `data-g="${esc(g.gid)}" style="cursor:pointer"` : g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
-      <div class="g-lab">${g.depth ? '　' : g.kids ? (g.open ? '▾ ' : '▸ ') : ''}<b>${esc(g.id || g.task)}</b> ${g.id ? `<small>${esc(g.task)}</small>` : ''}</div>
+      <div class="g-lab">${'　'.repeat(g.depth)}${g.kids ? (g.open ? '▾ ' : '▸ ') : ''}${g.sch ? `<b style="color:var(--accent-h)">${esc(g.task)}</b>` : `<b>${esc(g.id || g.task)}</b> ${g.id ? `<small>${esc(g.task)}</small>` : ''}`}${gview === 'run' && SCH.length > 1 && !VIEW ? ` <small style="color:var(--accent-h)">${esc(g.schName || '')}</small>` : ''}</div>
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
