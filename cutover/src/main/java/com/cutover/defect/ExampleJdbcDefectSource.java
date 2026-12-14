@@ -1,4 +1,4 @@
-package com.cutover.alm;
+package com.cutover.defect;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,18 +13,18 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 예시 구현체 — ALM DB 를 직접 조회해서 결함 화면에 보여줍니다.
- * 켜기: application.yml / db.yml 에 alm.example: true  (기본은 꺼짐)
- * 쓰는 법: SQL 의 테이블·컬럼명만 실제 ALM 에 맞게 바꾸면 됩니다 (별칭은 그대로 두세요).
+ * 예시 구현체 — 결함관리 DB 를 직접 조회해서 결함 화면에 보여줍니다.
+ * 켜기: application.yml / db.yml 에 defect.example: true  (기본은 꺼짐)
+ * 쓰는 법: SQL 의 테이블·컬럼명만 실제 결함관리 시스템에 맞게 바꾸면 됩니다 (별칭은 그대로 두세요).
  *
  * 다른 모듈의 조회 클래스를 그대로 쓰려면 아래처럼 바꾸면 됩니다 (이 경우 SQL 은 필요 없음).
  * <pre>{@code
  * @Component
- * public class AlmDefectSource implements DefectSource {
- *     private final AlmRepository alm;                       // 다른 모듈의 조회 클래스
- *     public AlmDefectSource(AlmRepository alm) { this.alm = alm; }
+ * public class TrackerDefectSource implements DefectSource {
+ *     private final DefectRepository repo;                       // 다른 모듈의 조회 클래스
+ *     public TrackerDefectSource(DefectRepository repo) { this.repo = repo; }
  *     public List<Defect> fetch() {
- *         return alm.selectDefectList().stream().map(r -> {
+ *         return repo.selectDefectList().stream().map(r -> {
  *             Defect d = new Defect();
  *             d.id = r.getDefcNo();  d.title = r.getDefcTitle();  d.status = r.getDefcStat();
  *             return d;
@@ -34,10 +34,10 @@ import java.util.List;
  * }</pre>
  */
 @Component
-@ConditionalOnProperty(name = "alm.example", havingValue = "true")
-public class ExampleAlmDefectSource implements DefectSource {
+@ConditionalOnProperty(name = "defect.example", havingValue = "true")
+public class ExampleJdbcDefectSource implements DefectSource {
 
-    // TODO 실제 ALM 테이블·컬럼명으로 교체 (결함목록_주요조회화면과 같은 조건)
+    // TODO 실제 결함관리 시스템 테이블·컬럼명으로 교체 (결함 목록 화면과 같은 조건)
     private static final String SQL = """
             SELECT DEFC_NO          AS id,             -- 결함번호
                    OCCR_STEP_NM     AS stage,          -- 결함발생단계
@@ -64,8 +64,8 @@ public class ExampleAlmDefectSource implements DefectSource {
     private final JdbcTemplate jdbc;
     private final String testRound;
 
-    public ExampleAlmDefectSource(@Qualifier("almJdbcTemplate") JdbcTemplate jdbc,
-                                  @Value("${alm.test-round:최종이행 사전수행}") String testRound) {
+    public ExampleJdbcDefectSource(@Qualifier("defectJdbcTemplate") JdbcTemplate jdbc,
+                                  @Value("${defect.test-round:최종이행 사전수행}") String testRound) {
         this.jdbc = jdbc;
         this.testRound = testRound;
     }

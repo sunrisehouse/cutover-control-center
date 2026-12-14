@@ -63,7 +63,7 @@ dialog::backdrop{background:#0005}
 
 <main id="defect" hidden>
   <div class="box">
-    <div class="row" style="justify-content:space-between"><b>ALM 결함 모니터링</b><span><span id="dfInfo" style="color:#5b6478;margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
+    <div class="row" style="justify-content:space-between"><b>결함 모니터링</b><span><span id="dfInfo" style="color:#5b6478;margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
     <div id="dfErr" style="color:#dc2626;margin-top:6px"></div>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
       <input id="dfQ" placeholder="결함번호 · 결함제목 · 담당자 · 화면번호 검색" style="width:300px">
@@ -518,7 +518,7 @@ $('#rpCsv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
   a.download = '이행실적_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
 };
-// ALM 결함: 서버가 1분마다 DefectSource 를 조회, 화면은 결과만 표시
+// 결함: 서버가 1분마다 DefectSource 를 조회, 화면은 결과만 표시
 const NEWMIN = 30; // 감지 후 30분 동안 '신규' 표시
 const isNew = d => d.firstSeen > 0 && Date.now() - d.firstSeen < NEWMIN * 6e4;
 function loadDefects(force) {
@@ -536,7 +536,7 @@ function renderDefect() {
   $('#dfNow').hidden = !DF.enabled;
   $('#dfErr').textContent = DF.error ? `조회 실패 (${hms(DF.fetchedAt)}): ${DF.error} — 직전 목록을 표시합니다.` : '';
   if (!DF.enabled) {
-    $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488;line-height:1.7">ALM 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.alm.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
+    $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488;line-height:1.7">결함관리 시스템 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.defect.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
   }
   if (!DF.fetchedAt) { $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488">첫 조회 대기 중…</div>'; return }
   const sels = ['#dfP', '#dfL', '#dfS'].map(id => $(id));
@@ -554,7 +554,7 @@ function renderDefect() {
     + `<button data-m="${esc(v)}" class="${dfMode === v ? 'on' : ''}"><span style="color:${col}">${esc(label)}</span> <b>${B.filter(f).length}</b></button>`).join('');
   const R = B.filter(modes[dfMode][2]).sort((a, b) => a.closed - b.closed || String(b.occurredAt || '').localeCompare(String(a.occurredAt || '')));
   const ds = t => { if (!t) return ''; const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm(d) + ':' + pad(d.getSeconds()) };
-  // ALM 결함목록_주요조회화면 과 같은 순서. 값이 하나도 없는 열은 숨김
+  // 결함 목록 화면 과 같은 순서. 값이 하나도 없는 열은 숨김
   const COLS = [['id', '결함번호'], ['stage', '결함발생단계'], ['project', '프로젝트구분'], ['bizLv1', '업무LV1'], ['bizLv2', '업무LV2'], ['menu', '대메뉴'],
     ['title', '결함제목'], ['checkTarget', '점검대상여부'], ['status', '결함상태'], ['screenChecker', '화면점검담당자'], ['occurredAt', '결함발생시점'], ['dueAt', '결함처리예정시점'],
     ['resolvedAt', '결함해결시점'], ['fixer', '결함조치담당자'], ['severity', '심각도'], ['type', '결함유형'], ['screenNo', '화면번호'], ['testRound', '테스트차수']]

@@ -21,8 +21,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     runtimeOnly 'com.h2database:h2'
 
-    // ALM · 잡 스케줄러 조회 모듈을 같은 프로젝트에서 쓸 때 예) implementation project(':alm-core')
-    // ALM DB JDBC 드라이버 예) runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
+    // 결함관리 · 잡 스케줄러 조회 모듈을 같은 프로젝트에서 쓸 때 예) implementation project(':defect-core')
+    // 결함관리 DB JDBC 드라이버 예) runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
 }
 
 tasks.withType(JavaCompile).configureEach {

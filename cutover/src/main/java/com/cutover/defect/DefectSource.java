@@ -1,23 +1,23 @@
-package com.cutover.alm;
+package com.cutover.defect;
 
 import java.util.List;
 
 /**
- * Reads defects from ALM. Implement this once and register it as a Spring bean;
- * {@link DefectMonitor} calls {@link #fetch()} every minute (alm.poll-ms) and the
- * 결함 screen shows the result. Without an implementation the screen says "ALM 연동 안 됨".
+ * Reads defects from the defect tracking system. Implement this once and register it as a Spring bean;
+ * {@link DefectMonitor} calls {@link #fetch()} every minute (defect.poll-ms) and the
+ * 결함 screen shows the result. Without an implementation the screen says "결함관리 시스템 연동 안 됨".
  *
  * <pre>{@code
  * @Component
- * public class AlmDefectSource implements DefectSource {
+ * public class TrackerDefectSource implements DefectSource {
  *
- *     private final AlmRepository alm;   // your existing ALM query class
+ *     private final DefectRepository repo;   // your existing defect tracker query class
  *
- *     public AlmDefectSource(AlmRepository alm) { this.alm = alm; }
+ *     public TrackerDefectSource(DefectRepository repo) { this.repo = repo; }
  *
  *     @Override
  *     public List<Defect> fetch() {
- *         return alm.selectDefectList("최종이행 사전수행").stream().map(r -> {
+ *         return repo.selectDefectList("최종이행 사전수행").stream().map(r -> {
  *             Defect d = new Defect();
  *             d.id = r.getDefcNo();             // 결함번호
  *             d.title = r.getDefcTitle();       // 결함제목

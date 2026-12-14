@@ -1,9 +1,9 @@
-package com.cutover.alm;
+package com.cutover.defect;
 
 import java.time.LocalDateTime;
 
 /**
- * One ALM defect (결함목록_주요조회화면 row). Fill what you have; only id is required.
+ * One defect (결함 목록 화면 row). Fill what you have; only id is required.
  * Fields are public so mapping is one line each:
  * <pre>{@code
  * Defect d = new Defect();
@@ -33,7 +33,7 @@ public class Defect {
     public LocalDateTime dueAt;      // 결함처리예정시점
     public LocalDateTime resolvedAt; // 결함해결시점
 
-    /** Finished: 결함종료 status or a resolved time. Override if your ALM uses other words. */
+    /** Finished: 결함종료 status or a resolved time. Override if your defect tracker uses other words. */
     public boolean isClosed() {
         return resolvedAt != null || (status != null && status.contains("종료"));
     }

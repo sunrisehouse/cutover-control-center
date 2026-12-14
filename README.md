@@ -5,7 +5,7 @@
 - 엑셀로 관리하는 이행 시나리오를 **복사·붙여넣기**로 등록합니다 (DRM 파일도 가능).
 - 메신저에 올라온 진행 보고를 **복사·붙여넣기**하면 실제 시작·종료 시각과 상태가 반영됩니다.
 - 사내 메신저 API 를 연결하면 진행 보고가 **자동으로** 반영됩니다 (붙여넣기와 같은 규칙).
-- ALM 결함, 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
+- 결함관리 시스템(Defect Tracking System)의 결함과 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
 
 ## 목차
 
@@ -17,7 +17,7 @@
 - [빌드 · 실행](#빌드--실행)
 - [설정](#설정)
 - [사용법](#사용법)
-- [메신저 · ALM 결함 · 잡 스케줄러 배치 연결](#메신저--alm-결함--잡 스케줄러-배치-연결)
+- [메신저 · 결함 · 잡 스케줄러 배치 연결](#메신저--결함--잡 스케줄러-배치-연결)
 - [REST API](#rest-api)
 - [데이터 저장](#데이터-저장)
 - [다른 멀티모듈 프로젝트에 넣기](#다른-멀티모듈-프로젝트에-넣기)
@@ -35,7 +35,7 @@
 ```bash
 git clone -b main https://github.com/sunrisehouse/cutover-control-center.git
 cd cutover-control-center
-./gradlew :cutover:bootRun --args='--alm.sample=true --batch.sample=true'
+./gradlew :cutover:bootRun --args='--defect.sample=true --batch.sample=true'
 ```
 
 1. 브라우저에서 `http://localhost:8080/#admin` 을 엽니다.
@@ -51,7 +51,7 @@ cd cutover-control-center
 |---|---|
 | **상황판** | Level 1·2 단계별 막대 그래프(계획 vs 실제, 현재 시각 선) + 진행 중 작업 목록. `전체 / 진행 중만` 선택 |
 | **시나리오** | 시나리오 목록. ID·담당팀·보고자·확인자로 검색, 계획/실제 시작·종료, 소요, 차이(분), 상태별 건수 |
-| **결함** | ALM 결함 목록. 1분마다 조회, 신규·미종료·처리예정 초과·상태별 건수 |
+| **결함** | 결함관리 시스템의 결함 목록. 1분마다 조회, 신규·미종료·처리예정 초과·상태별 건수 |
 | **배치** | 잡 스케줄러 이행 대상 배치. 대기·실행중·정상·실패 건수, 실패 강조, 1분 자동 조회 |
 | **관리자** | ① 시나리오 등록(엑셀 붙여넣기) ② 진행상황 반영(채팅 붙여넣기) ③ 작업 상태 수정 ④ 진행상황 초기화 · CSV 내보내기 |
 
@@ -65,7 +65,7 @@ cd cutover-control-center
 |---|---|
 | 언어 · 런타임 | Java 17 (`options.release = 17`) |
 | 서버 | Spring Boot 3.5.13 (Web, JDBC, Scheduling) |
-| DB | H2 2.x 파일 모드 (이 서비스), 외부 DB 는 JDBC 로 추가 (ALM · 잡 스케줄러) |
+| DB | H2 2.x 파일 모드 (이 서비스), 외부 DB 는 JDBC 로 추가 (결함관리 · 잡 스케줄러) |
 | 빌드 | Gradle 8.8 (wrapper), 멀티모듈 |
 | 화면 | HTML · CSS · JavaScript 파일 하나 (`index.html`, 외부 라이브러리 없음, 엑셀(.xlsx)도 직접 해석) |
 
@@ -87,19 +87,19 @@ flowchart LR
   end
   H2[(H2 파일<br/>data/cutover.mv.db)]
   MSG[[사내 메신저 API<br/>ChatSource]]
-  ALM[[ALM<br/>DefectSource]]
+  DT[[결함관리 시스템<br/>DefectSource]]
   JS[[잡 스케줄러<br/>BatchSource]]
 
   UI -- 엑셀 · 채팅 붙여넣기 --> P --> B --> H2
   MSG -- 10초 --> CM -- 새 메시지 --> P
-  ALM -- 1분 --> DM --> UI
+  DT -- 1분 --> DM --> UI
   JS -- 조회 시 --> BC --> UI
   B -- 5초마다 변경 확인 --> UI
 ```
 
 - 채팅 해석은 **브라우저 한 곳**(`parseChat`)에서만 합니다. 붙여넣기와 메신저 자동 반영이 같은 규칙을 씁니다.
 - 서버는 시나리오(JSON 한 덩어리)와 진행 이력(이벤트)을 저장하고, 상태(진행·완료·지연·선행위반 등)는 화면이 이벤트로부터 계산합니다.
-- 외부 시스템(메신저 · ALM · 잡 스케줄러)은 인터페이스 뒤에 있어서, 구현 클래스만 바꾸면 됩니다.
+- 외부 시스템(메신저 · 결함관리 · 잡 스케줄러)은 인터페이스 뒤에 있어서, 구현 클래스만 바꾸면 됩니다.
 
 ---
 
@@ -119,9 +119,9 @@ cutover-control-center/            루트 (모듈 묶음)
       ├─ java/com/cutover/
       │  ├─ CutoverApplication.java
       │  ├─ BoardController.java, BoardRepository.java   시나리오 · 진행 이력 API
-      │  ├─ DataSourceConfig.java                        DB 여러 개 (H2 / alm / scheduler)
+      │  ├─ DataSourceConfig.java                        DB 여러 개 (H2 / defect / scheduler)
       │  ├─ chat/    ChatSource(인터페이스), ChatMessage, ChatMonitor, 샘플 구현
-      │  ├─ alm/     DefectSource(인터페이스), Defect, DefectMonitor, 예시·샘플 구현
+      │  ├─ defect/  DefectSource(인터페이스), Defect, DefectMonitor, 예시·샘플 구현
       │  └─ batch/   BatchSource(인터페이스), BatchJob, BatchController, 예시·샘플 구현
       └─ resources/
          ├─ application.yml
@@ -142,7 +142,7 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 
 - 포트 변경: `--server.port=9090`
 - 데이터: 실행 폴더의 `data/cutover.mv.db` (H2 파일). 이 파일만 복사하면 백업입니다.
-- 화면 미리보기용 가짜 데이터: `--alm.sample=true --batch.sample=true`
+- 화면 미리보기용 가짜 데이터: `--defect.sample=true --batch.sample=true`
 
 ### 폐쇄망 빌드
 
@@ -166,12 +166,12 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 |---|---|---|
 | `server.port` | 8080 | |
 | `spring.datasource.url` | `jdbc:h2:file:./data/cutover` | 이 서비스 DB |
-| `datasource.alm.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | ALM · 잡 스케줄러 DB |
+| `datasource.defect.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | 결함관리 · 잡 스케줄러 DB |
 | `chat.poll-ms` | 10000 | 메신저 조회 주기(ms) |
 | `chat.sample-file` | (없음) | 메신저 API 없이 시험할 파일 (`HH:mm\|보낸사람\|메시지` 한 줄씩) |
-| `alm.poll-ms` | 60000 | 결함 조회 주기(ms) |
-| `alm.example` / `batch.example` | false | 예시 구현체(SQL 조회) 사용 여부 |
-| `alm.test-round` | 최종이행 사전수행 | 예시 결함 조회의 테스트차수 조건 |
+| `defect.poll-ms` | 60000 | 결함 조회 주기(ms) |
+| `defect.example` / `batch.example` | false | 예시 구현체(SQL 조회) 사용 여부 |
+| `defect.test-round` | 최종이행 사전수행 | 예시 결함 조회의 테스트차수 조건 |
 | `cutover.scan-packages` | (없음) | 다른 모듈의 구현 클래스를 찾을 패키지 (쉼표로 여러 개) |
 
 로그 파일이 필요하면 `logging.file.name: ./logs/cutover.log` 를 추가합니다.
@@ -182,7 +182,7 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 
 ```yaml
 datasource:
-  alm:
+  defect:
     url: jdbc:oracle:thin:@host:1521/SERVICE
     username: user
     password: pass
@@ -190,7 +190,7 @@ datasource:
   scheduler:
     url: ...
 cutover:
-  scan-packages: com.example.alm, com.example.batch
+  scan-packages: com.example.defect, com.example.batch
 ```
 
 JDBC 드라이버는 build.gradle 에 추가합니다 (예: `runtimeOnly 'com.oracle.database.jdbc:ojdbc11'`).
@@ -198,7 +198,7 @@ JDBC 드라이버는 build.gradle 에 추가합니다 (예: `runtimeOnly 'com.or
 코드에서 각 DB 사용:
 
 ```java
-@Qualifier("almJdbcTemplate") JdbcTemplate alm          // @Qualifier("almDataSource") DataSource
+@Qualifier("defectJdbcTemplate") JdbcTemplate defect       // @Qualifier("defectDataSource") DataSource
 @Qualifier("schedulerJdbcTemplate") JdbcTemplate sch
 JdbcTemplate jdbc                                        // 이름 없이 주입하면 이 서비스 H2
 ```
@@ -246,27 +246,27 @@ JdbcTemplate jdbc                                        // 이름 없이 주입
 
 ---
 
-## 메신저 · ALM 결함 · 잡 스케줄러 배치 연결
+## 메신저 · 결함 · 잡 스케줄러 배치 연결
 
 조회·주기·화면·건수·오류 표시는 모두 만들어져 있고, **조회 부분만 인터페이스 구현 클래스 하나로 연결**합니다. 구현이 없으면 화면에 "연동 안 됨"이 나옵니다.
 
 | 기능 | 인터페이스 | 돌려줄 객체 | 예시 구현 |
 |---|---|---|---|
 | 메신저 진행 보고 | `com.cutover.chat.ChatSource` | `ChatMessage` | `SampleChatSource` (파일) |
-| 결함 | `com.cutover.alm.DefectSource` | `Defect` | `ExampleAlmDefectSource` |
+| 결함 | `com.cutover.defect.DefectSource` | `Defect` | `ExampleJdbcDefectSource` |
 | 배치 | `com.cutover.batch.BatchSource` | `BatchJob` | `ExampleSchedulerBatchSource` |
 
 ### 방법 A — 다른 모듈의 조회 클래스 사용
 
 ```java
 @Component
-public class AlmDefectSource implements DefectSource {
-    private final AlmRepository alm;                 // 다른 모듈의 조회 클래스
-    public AlmDefectSource(AlmRepository alm) { this.alm = alm; }
+public class TrackerDefectSource implements DefectSource {
+    private final DefectRepository repo;                 // 다른 모듈의 조회 클래스
+    public TrackerDefectSource(DefectRepository repo) { this.repo = repo; }
 
     @Override
     public List<Defect> fetch() {
-        return alm.selectDefectList().stream().map(r -> {
+        return repo.selectDefectList().stream().map(r -> {
             Defect d = new Defect();
             d.id = r.getDefcNo();                    // 결함번호 (필수)
             d.title = r.getDefcTitle();
@@ -281,7 +281,7 @@ public class AlmDefectSource implements DefectSource {
 - 클래스가 `com.cutover` 밖의 패키지에 있으면 `db.yml` 의 `cutover.scan-packages` 에 그 패키지를 적습니다.
 - 모듈 의존성은 회사 쪽 루트 build.gradle 에 추가하면 `cutover/build.gradle` 을 고치지 않아도 됩니다.
   ```gradle
-  project(':cutover') { dependencies { implementation project(':alm-core') } }
+  project(':cutover') { dependencies { implementation project(':defect-core') } }
   ```
 
 ### 메신저 연결
@@ -310,11 +310,11 @@ public class MessengerChatSource implements ChatSource {
 
 ### 방법 B — SQL 로 직접 조회 (예시 구현체)
 
-`ExampleAlmDefectSource` / `ExampleSchedulerBatchSource` 의 SQL 에서 테이블·컬럼명만 실제 이름으로 바꾸고(별칭 `AS id` 등은 유지), `db.yml` 에 DB 접속정보와 `alm.example: true` / `batch.example: true` 를 넣습니다.
+`ExampleJdbcDefectSource` / `ExampleSchedulerBatchSource` 의 SQL 에서 테이블·컬럼명만 실제 이름으로 바꾸고(별칭 `AS id` 등은 유지), `db.yml` 에 DB 접속정보와 `defect.example: true` / `batch.example: true` 를 넣습니다.
 
 ### 필드
 
-**Defect** (ALM 결함목록 순서): `id` 결함번호 · `stage` 결함발생단계 · `project` 프로젝트구분 · `bizLv1` / `bizLv2` 업무LV1·2 · `menu` 대메뉴 · `title` 결함제목 · `checkTarget` 점검대상여부 · `status` 결함상태 · `screenChecker` 화면점검담당자 · `occurredAt` / `dueAt` / `resolvedAt` 발생·처리예정·해결시점 · `fixer` 결함조치담당자 · `severity` 심각도 · `type` 결함유형 · `screenNo` 화면번호 · `testRound` 테스트차수
+**Defect** (결함관리 시스템의 결함 목록 순서): `id` 결함번호 · `stage` 결함발생단계 · `project` 프로젝트구분 · `bizLv1` / `bizLv2` 업무LV1·2 · `menu` 대메뉴 · `title` 결함제목 · `checkTarget` 점검대상여부 · `status` 결함상태 · `screenChecker` 화면점검담당자 · `occurredAt` / `dueAt` / `resolvedAt` 발생·처리예정·해결시점 · `fixer` 결함조치담당자 · `severity` 심각도 · `type` 결함유형 · `screenNo` 화면번호 · `testRound` 테스트차수
 
 - 결함상태에 "종료"가 들어가거나 해결시점이 있으면 종료로 봅니다.
 - 서버가 켜진 뒤 새로 나타난 결함은 30분간 "신규"로 표시합니다 (첫 조회 때 있던 것은 신규 아님).
@@ -341,8 +341,8 @@ public class MessengerChatSource implements ChatSource {
 | `GET /api/chat?after=seq` | 메신저에서 받은 메시지 (기본: 아직 반영 안 된 것) + 연동 상태 |
 | `POST /api/chat/applied` | 반영한 위치와 미처리 줄 `{upTo, bad:[...]}` |
 | `POST /api/chat/refresh` | 메신저 즉시 조회 |
-| `GET /api/defects` | ALM 결함 마지막 조회 결과 |
-| `POST /api/defects/refresh` | ALM 즉시 조회 |
+| `GET /api/defects` | 결함 마지막 조회 결과 |
+| `POST /api/defects/refresh` | 결함관리 시스템 즉시 조회 |
 | `GET /api/batches?refresh=true` | 잡 스케줄러 배치 (10초 캐시, `refresh=true` 면 새로 조회) |
 
 진행 이력 필드: `k` 시나리오 키 · `s` 상태(`run` 진행, `done` 완료, `issue` 이슈, `wait` 대기) · `t` 시각(epoch ms) · `txt` 원문 · `src` 출처(`chat`, `messenger`, `manual`).
@@ -355,7 +355,7 @@ public class MessengerChatSource implements ChatSource {
 |---|---|
 | H2 `kv` 테이블 | `data` 시나리오 JSON, `ver` 변경 버전, `chatResetAt` 마지막 진행상황 초기화 시각 |
 | H2 `events` 테이블 | 진행 이력 (`UNIQUE(k, s, t)` 로 중복 방지) |
-| 서버 메모리 | 메신저 수신 메시지, ALM 결함 조회 결과, 배치 캐시 (재시작하면 다시 조회) |
+| 서버 메모리 | 메신저 수신 메시지, 결함 조회 결과, 배치 캐시 (재시작하면 다시 조회) |
 | 브라우저 localStorage | 막대 그래프 보기(`전체 / 진행 중만`) 같은 개인 화면 설정 |
 
 테이블은 `schema.sql` 로 시작할 때 만듭니다(이미 있으면 그대로). **백업은 서버를 끄고 `data/cutover.mv.db` 를 복사**하거나, 관리자 페이지의 CSV 내보내기를 씁니다.
@@ -424,11 +424,11 @@ robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF d
 | 채팅 해석 규칙 (상태 단어, 시각) | `index.html` 의 `parseChat` |
 | 상태 · 지연 · 선행 계산 | `index.html` 의 `derive` |
 | 저장 · API | `BoardController`, `BoardRepository`, `schema.sql` |
-| 외부 연동 | `chat/`, `alm/`, `batch/` 의 인터페이스 구현 |
+| 외부 연동 | `chat/`, `defect/`, `batch/` 의 인터페이스 구현 |
 
 - 실행: `./gradlew :cutover:bootRun` — 실행 위치가 `cutover/` 라서 `cutover/db.yml` 이 적용됩니다.
 - 화면만 고칠 때는 서버를 재시작하지 않아도 브라우저 새로고침이면 되지만, jar 로 실행 중이면 다시 빌드해야 합니다.
-- 자동 테스트는 아직 없습니다. 고친 뒤에는 샘플 실행(`--alm.sample=true --batch.sample=true --chat.sample-file=...`)으로 화면을 확인합니다.
+- 자동 테스트는 아직 없습니다. 고친 뒤에는 샘플 실행(`--defect.sample=true --batch.sample=true --chat.sample-file=...`)으로 화면을 확인합니다.
 - 브랜치: `main` 이 반입 기준입니다. 반입 파일은 `make-bundle` 로 `main` 에서 만듭니다.
 
 ---

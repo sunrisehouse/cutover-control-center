@@ -3,7 +3,7 @@ package com.cutover;
 import com.cutover.BoardRepository.Event;
 import com.cutover.BoardRepository.State;
 import com.cutover.chat.ChatMonitor;
-import com.cutover.alm.DefectMonitor;
+import com.cutover.defect.DefectMonitor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;

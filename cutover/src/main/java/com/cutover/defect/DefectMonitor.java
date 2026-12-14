@@ -1,4 +1,4 @@
-package com.cutover.alm;
+package com.cutover.defect;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import org.slf4j.Logger;
@@ -31,7 +31,7 @@ public class DefectMonitor {
     private boolean firstPoll = true;
     private volatile Snapshot snap;
 
-    public DefectMonitor(ObjectProvider<DefectSource> sources, @Value("${alm.poll-ms:60000}") long pollMs) {
+    public DefectMonitor(ObjectProvider<DefectSource> sources, @Value("${defect.poll-ms:60000}") long pollMs) {
         this.sources = sources;
         this.pollMs = pollMs;
         DefectSource src = sources.orderedStream().findFirst().orElse(null);
@@ -46,7 +46,7 @@ public class DefectMonitor {
         return snap.ver();
     }
 
-    @Scheduled(initialDelay = 2000, fixedDelayString = "${alm.poll-ms:60000}")
+    @Scheduled(initialDelay = 2000, fixedDelayString = "${defect.poll-ms:60000}")
     public synchronized void poll() {
         DefectSource src = sources.orderedStream().findFirst().orElse(null);
         if (src == null) {
@@ -66,7 +66,7 @@ public class DefectMonitor {
             firstPoll = false;
             snap = new Snapshot(true, name, pollMs, now, null, ver.incrementAndGet(), items);
         } catch (Exception e) {
-            log.warn("ALM fetch failed: {}", e.toString());
+            log.warn("Defect tracker fetch failed: {}", e.toString());
             snap = new Snapshot(true, name, pollMs, now, String.valueOf(e.getMessage() != null ? e.getMessage() : e),
                     ver.incrementAndGet(), snap.items());
         }

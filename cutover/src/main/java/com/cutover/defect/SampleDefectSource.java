@@ -1,4 +1,4 @@
-package com.cutover.alm;
+package com.cutover.defect;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -7,9 +7,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fake data for trying the 결함 screen: run with --alm.sample=true. Not used otherwise. */
+/** Fake data for trying the 결함 screen: run with --defect.sample=true. Not used otherwise. */
 @Component
-@ConditionalOnProperty(name = "alm.sample", havingValue = "true")
+@ConditionalOnProperty(name = "defect.sample", havingValue = "true")
 public class SampleDefectSource implements DefectSource {
 
     private int calls;

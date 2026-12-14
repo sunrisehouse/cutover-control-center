@@ -1,10 +1,10 @@
 # DB 연결정보 견본. 이 파일을 db.yml 로 복사해서 고치세요 (jar 를 실행하는 폴더에 두기).
 # db.yml 은 .gitignore 에 있어 커밋되지 않습니다. 없으면 application.yml 의 임시값(H2 메모리)을 씁니다.
-# 지금 값은 임시값입니다. 실제 ALM · 잡 스케줄러 DB 정보로 바꾸고, JDBC 드라이버를 build.gradle 에 추가하세요.
+# 지금 값은 임시값입니다. 실제 결함관리 시스템 · 잡 스케줄러 DB 정보로 바꾸고, JDBC 드라이버를 build.gradle 에 추가하세요.
 
 datasource:
-  alm:
-    url: jdbc:h2:mem:alm            # 예) jdbc:oracle:thin:@host:1521/SERVICE
+  defect:
+    url: jdbc:h2:mem:defect            # 예) jdbc:oracle:thin:@host:1521/SERVICE
     username: sa
     password: ""
     # driver-class-name: oracle.jdbc.OracleDriver
@@ -16,7 +16,7 @@ datasource:
 
 # 다른 모듈의 구현 클래스·조회 클래스 패키지 (쉼표로 여러 개). 이 프로젝트 패키지는 바꿀 필요 없음
 # cutover:
-#   scan-packages: com.example.alm, com.example.batch
+#   scan-packages: com.example.defect, com.example.batch
 
 # 이 서비스 DB 위치를 바꾸려면:
 # spring:
