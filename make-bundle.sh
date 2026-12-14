@@ -4,11 +4,16 @@
 #   cutover-<날짜>.zip    : cutover 모듈 폴더만 (git 없이 폴더 교체용)
 # 사용: ./make-bundle.sh          변경분만
 #       ./make-bundle.sh --full   전체 (반입 쪽에서 bundle 하나를 놓쳤을 때)
-# 지난 반입 시점은 로컬 태그 last-export 로 기억합니다.
+# 지난 반입 시점은 태그 last-export 로 기억하고, 원격(origin)에 push 합니다.
+# 그래서 다른 PC·새 clone 에서도 이어서 변경분만 만들 수 있습니다.
 set -euo pipefail
 cd "$(dirname "$0")"
 BR=${BR:-main}   # 다른 브랜치: BR=브랜치명 ./make-bundle.sh
 TAG=last-export
+REMOTE=${REMOTE:-origin}   # 원격 이름
+
+# 원격의 last-export 를 먼저 받아옴 (원격이 없거나 접속 안 되면 로컬 태그 사용)
+git fetch -q -f "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null || true
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "커밋하지 않은 변경이 있습니다. 반입 파일에는 커밋된 내용만 들어갑니다." >&2
@@ -33,3 +38,8 @@ ls -l "export/cutover-$STAMP".*
 echo "포함된 커밋:"
 if [ "$RANGE" = "$BR" ]; then git log --oneline -5 "$BR"; echo "  ..."; else git log --oneline "$RANGE"; fi
 git tag -f "$TAG" "$BR" >/dev/null
+if git push -q -f "$REMOTE" "refs/tags/$TAG" 2>/dev/null; then
+  echo "태그 $TAG → $(git log -1 --format=%h $TAG) 를 $REMOTE 에 push 했습니다."
+else
+  echo "태그 $TAG 를 $REMOTE 에 push 하지 못했습니다 (로컬에만 저장). 나중에: git push -f $REMOTE refs/tags/$TAG" >&2
+fi
