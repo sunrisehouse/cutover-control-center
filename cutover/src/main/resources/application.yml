@@ -37,3 +37,8 @@ alm:
 
 batch:
   example: false          # true: ExampleSchedulerBatchSource (SQL 로 잡 스케줄러 DB 조회) 사용
+
+chat:
+  # 메신저 조회 주기(ms). com.cutover.chat.ChatSource 를 구현하면 진행 보고가 자동 반영됨
+  poll-ms: 10000
+  # sample-file: chat-sample.txt   # 실제 API 없이 시험: 한 줄에 "HH:mm|보낸사람|메시지"

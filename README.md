@@ -4,6 +4,7 @@
 
 - 엑셀로 관리하는 이행 시나리오를 **복사·붙여넣기**로 등록합니다 (DRM 파일도 가능).
 - 메신저에 올라온 진행 보고를 **복사·붙여넣기**하면 실제 시작·종료 시각과 상태가 반영됩니다.
+- 사내 메신저 API 를 연결하면 진행 보고가 **자동으로** 반영됩니다 (붙여넣기와 같은 규칙).
 - ALM 결함, 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
 
 Spring Boot 3.5 · JDK 17 · Gradle 8.8 · H2(파일 DB) · 화면은 HTML 파일 하나(외부 라이브러리 없음).
@@ -41,6 +42,7 @@ cutover-control-center/            루트 (모듈 묶음)
       │  ├─ CutoverApplication.java
       │  ├─ BoardController.java, BoardRepository.java   시나리오 · 진행 이력 API
       │  ├─ DataSourceConfig.java                        DB 여러 개 (H2 / alm / scheduler)
+      │  ├─ chat/    ChatSource(인터페이스), ChatMessage, ChatMonitor, 샘플 구현
       │  ├─ alm/     DefectSource(인터페이스), Defect, DefectMonitor, 예시·샘플 구현
       │  └─ batch/   BatchSource(인터페이스), BatchJob, BatchController, 예시·샘플 구현
       └─ resources/
@@ -87,6 +89,8 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 | `server.port` | 8080 | |
 | `spring.datasource.url` | `jdbc:h2:file:./data/cutover` | 이 서비스 DB |
 | `datasource.alm.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | ALM · 잡 스케줄러 DB |
+| `chat.poll-ms` | 10000 | 메신저 조회 주기(ms) |
+| `chat.sample-file` | (없음) | 메신저 API 없이 시험할 파일 (`HH:mm\|보낸사람\|메시지` 한 줄씩) |
 | `alm.poll-ms` | 60000 | 결함 조회 주기(ms) |
 | `alm.example` / `batch.example` | false | 예시 구현체(SQL 조회) 사용 여부 |
 | `alm.test-round` | 최종이행 사전수행 | 예시 결함 조회의 테스트차수 조건 |
@@ -164,12 +168,13 @@ JdbcTemplate jdbc                                        // 이름 없이 주입
 
 ---
 
-## ALM 결함 · 잡 스케줄러 배치 연결
+## 메신저 · ALM 결함 · 잡 스케줄러 배치 연결
 
-조회·주기·화면·건수·오류 표시는 모두 만들어져 있고, **조회 부분만 인터페이스 구현 클래스 하나로 연결**합니다. 구현이 없으면 화면에 "연동이 설정되지 않았습니다"가 나옵니다.
+조회·주기·화면·건수·오류 표시는 모두 만들어져 있고, **조회 부분만 인터페이스 구현 클래스 하나로 연결**합니다. 구현이 없으면 화면에 "연동 안 됨"이 나옵니다.
 
 | 기능 | 인터페이스 | 돌려줄 객체 | 예시 구현 |
 |---|---|---|---|
+| 메신저 진행 보고 | `com.cutover.chat.ChatSource` | `ChatMessage` | `SampleChatSource` (파일) |
 | 결함 | `com.cutover.alm.DefectSource` | `Defect` | `ExampleAlmDefectSource` |
 | 배치 | `com.cutover.batch.BatchSource` | `BatchJob` | `ExampleSchedulerBatchSource` |
 
@@ -200,6 +205,30 @@ public class AlmDefectSource implements DefectSource {
   ```gradle
   project(':cutover') { dependencies { implementation project(':alm-core') } }
   ```
+
+### 메신저 연결
+
+```java
+@Component
+public class MessengerChatSource implements ChatSource {
+    private final MessengerClient messenger;         // 다른 모듈의 메신저 API 클래스
+    public MessengerChatSource(MessengerClient messenger) { this.messenger = messenger; }
+
+    @Override
+    public List<ChatMessage> fetch() {
+        return messenger.getMessages("도상", LocalDate.now()).stream()
+                .map(m -> new ChatMessage(m.getMsgId(), m.getSenderName(), m.getContent(), m.getSendDt()))
+                .toList();
+    }
+}
+```
+
+- **ChatMessage**: `id` 메시지ID (중복 판단, 없으면 보낸사람+시각+내용) · `sender` 보낸사람 · `text` 내용(필수) · `sentAt` 보낸 시각(`LocalDateTime`, 실제 시작·종료 시각으로 사용) · `room` 방 이름(선택)
+- 서버가 10초마다(`chat.poll-ms`) 조회해서 새 메시지만 모아 두고, 열려 있는 화면이 붙여넣기와 **같은 규칙**으로 반영합니다. 그날 메시지 전체를 매번 돌려줘도 됩니다 (같은 ID는 건너뜀).
+- 화면이 하나도 열려 있지 않으면 쌓아 두었다가, 누군가 접속하면 그때 반영합니다. 시각은 `sentAt` 을 쓰므로 늦게 반영해도 실제 시각이 맞습니다.
+- 관리자 페이지 2번 아래에 연동 상태(마지막 조회, 수신·반영 건수, 조회 오류)와 **메신저 미처리** 목록이 나옵니다.
+- 진행상황 초기화 이전에 보낸 메시지는 다시 반영하지 않습니다 (서버를 재시작해도 유지).
+- 시험: `--chat.sample-file=chat-sample.txt` 로 실행하면 파일의 줄(`10:31|홍길동|【SMain-...】 작업 시작 하겠습니다.`)을 조회할 때마다 한 줄씩 받은 것처럼 반영합니다.
 
 ### 방법 B — SQL 로 직접 조회 (예시 구현체)
 
@@ -235,7 +264,7 @@ Spring Boot 플러그인은 모듈 build.gradle 안에서 `NEXUS_URL` 로 직접
 
 | 회사 전용 | 둘 곳 |
 |---|---|
-| DefectSource / BatchSource 구현 | 회사 모듈 (회사 패키지 그대로) |
+| ChatSource / DefectSource / BatchSource 구현 | 회사 모듈 (회사 패키지 그대로) |
 | DB 접속정보, `cutover.scan-packages` | 실행 폴더의 `db.yml` |
 | Nexus 주소 | `%USERPROFILE%\.gradle\gradle.properties` |
 | 모듈 의존성 | 회사 쪽 루트 build.gradle 의 `project(':cutover') { ... }` |

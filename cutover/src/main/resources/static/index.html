@@ -110,6 +110,7 @@ dialog::backdrop{background:#0005}
     <textarea id="chat" style="height:180px" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
     <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
     <div id="unmatched"></div>
+    <div id="msgr" style="margin-top:10px;color:#6b7488"></div>
   </div>
   <div class="box">
     <h3 style="margin-top:0">3. 작업 상태 수정</h3>
@@ -636,6 +637,35 @@ function openDetail(key, edit) {
   if (!$('#dlg').open) $('#dlg').showModal();
 }
 
+/* ---------- 메신저 연동 (ChatSource) ---------- */
+// 서버가 메신저에서 받아 둔 새 메시지를 붙여넣기와 같은 규칙으로 반영합니다. 열려 있는 아무 화면에서나 처리하고, 중복은 서버가 거릅니다.
+let CH = null, chBusy = false;
+async function applyMessenger() {
+  if (chBusy || !S.length) return;
+  chBusy = true;
+  try {
+    CH = await api('/api/chat');
+    if (!CH.items.length) return renderMsgr();
+    const ev = [], bad = [];
+    for (const m of CH.items) {
+      const r = parseChat((m.sender ? m.sender + '\n' : '') + m.text), at = m.sentAt ? Date.parse(m.sentAt) : NaN;
+      r.ev.forEach(e => { if (!isNaN(at)) e.t = at; e.src = 'messenger'; ev.push(e) });
+      r.bad.forEach(b => bad.push(`[${isNaN(at) ? '' : hm(at) + ' '}${m.sender || ''}] ${b}`));
+    }
+    if (ev.length) await sendEvents(ev);
+    await api('/api/chat/applied', { upTo: CH.items.at(-1).seq, bad });
+    CH = await api('/api/chat?after=' + CH.lastSeq);
+    renderMsgr();
+  } finally { chBusy = false }
+}
+function renderMsgr() {
+  if (!CH) return;
+  if (!CH.enabled) return $('#msgr').innerHTML = '메신저 자동 반영: 연동 안 됨 (ChatSource 구현 클래스를 추가하면 자동으로 반영됩니다)';
+  $('#msgr').innerHTML = `<b style="color:#1d2433">메신저 자동 반영</b> · ${esc(CH.source)} · ${CH.pollMs / 1000}초마다 조회 · 마지막 조회 ${CH.fetchedAt ? hm(CH.fetchedAt) + ':' + String(new Date(CH.fetchedAt).getSeconds()).padStart(2, '0') : '대기 중'} · 수신 ${CH.lastSeq}건 · 반영 ${CH.appliedSeq}건`
+    + (CH.error ? `<br><b style="color:#dc2626">조회 오류: ${esc(CH.error)}</b>` : '')
+    + (CH.unmatched.length ? `<details style="margin-top:4px"><summary style="cursor:pointer">메신저 미처리 ${CH.unmatched.length}건</summary><pre style="white-space:pre-wrap;margin:4px 0">${CH.unmatched.slice().reverse().map(esc).join('\n')}</pre></details>` : '');
+}
+
 /* ---------- 이벤트 ---------- */
 $('#apply').onclick = async () => {
   if (!S.length) return alert('시나리오가 없습니다. 먼저 1번에서 시나리오를 저장하세요.');
@@ -692,7 +722,7 @@ $('#export').onclick = () => {
 };
 addEventListener('hashchange', render);
 // 다른 사람이 반영한 내용을 5초마다 확인
-setInterval(() => api('/api/ver').then(r => { if (r.dver !== DVER) loadDefects(); if (r.ver !== VER) return refresh() }).catch(() => {}), 5000);
+setInterval(() => api('/api/ver').then(async r => { if (r.dver !== DVER) loadDefects(); if (r.ver !== VER) await refresh(); if (r.cver > r.capplied) await applyMessenger(); else if (location.hash === '#admin') api('/api/chat?after=' + r.cver).then(c => { CH = c; renderMsgr() }) }).catch(() => {}), 5000);
 setInterval(() => { if (!$('#dlg').open) render() }, 30000);
 addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();
