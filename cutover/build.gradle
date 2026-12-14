@@ -1,8 +1,12 @@
 // 상황판 모듈 (Spring Boot 앱). 다른 멀티모듈 프로젝트에 이 폴더째 넣고 settings.gradle 에 include 'cutover' 하면 됩니다.
 buildscript {
     repositories {
+        // 1) NEXUS_URL  2) 상위 프로젝트(allprojects)에 등록된 Maven 저장소  3) Maven Central
         def nexus = findProperty('NEXUS_URL')
-        if (nexus) maven { url = nexus } else mavenCentral()
+        def parentRepos = rootProject == project ? [] : rootProject.repositories.withType(MavenArtifactRepository).collect { it.url }
+        if (nexus) maven { url = nexus }
+        else if (parentRepos) parentRepos.each { u -> maven { url = u } }
+        else mavenCentral()
     }
     dependencies {
         classpath 'org.springframework.boot:spring-boot-gradle-plugin:3.5.13'
