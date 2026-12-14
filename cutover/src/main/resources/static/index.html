@@ -607,7 +607,7 @@ function renderGantt(box, all, summary, title) {
   const color = g => g.late && g.status !== 'issue' ? 'var(--amber)' : { done: 'var(--green)', run: 'var(--blue)', issue: 'var(--red)', wait: 'var(--gray)' }[g.status];
   const tz = new Date(t0).getTimezoneOffset() * 6e4, ticks = []; // 하루 이상 간격은 자정 기준
   for (let t = Math.ceil((t0 - tz) / (step * 6e4)) * step * 6e4 + tz; t <= t1; t += step * 6e4) ticks.push(t);
-  const tl = t => step >= 1440 ? `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}` : span > 1440 && ticks[0] !== t && new Date(t).getHours() + new Date(t).getMinutes() ? hm(t) : span > 1440 ? mdhm(t) : hm(t);
+  const tl = t => { const d = new Date(t); return step >= 1440 || (span > 1440 && !d.getHours() && !d.getMinutes()) ? `${d.getMonth() + 1}/${d.getDate()}` : hm(t) }; // 여러 날이면 자정에 날짜
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
   box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head} (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
     <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--red)"></i>이슈</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
