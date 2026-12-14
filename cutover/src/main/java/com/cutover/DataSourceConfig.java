@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 /**
  * DataSources.
  * - spring.datasource : this app's own H2 DB (primary; used by BoardRepository, @Transactional)
- * - datasource.alm      : ALM DB      → @Qualifier("almJdbcTemplate") / @Qualifier("almDataSource")
+ * - datasource.alm       : ALM DB       → @Qualifier("almJdbcTemplate") / @Qualifier("almDataSource")
  * - datasource.scheduler : Scheduler DB → @Qualifier("schedulerJdbcTemplate") / @Qualifier("schedulerDataSource")
  *   Each is created only when its url is set (connection info in ./db.yml; temporary H2 memory DB until replaced).
  * To add another DB, copy the three alm methods and change "alm" to the new name.
@@ -62,7 +62,7 @@ public class DataSourceConfig {
         return new JdbcTemplate(ds);
     }
 
-    // ---- Scheduler ----
+    // ---- Job scheduler ----
     @Bean
     @ConfigurationProperties("datasource.scheduler")
     @ConditionalOnProperty("datasource.scheduler.url")

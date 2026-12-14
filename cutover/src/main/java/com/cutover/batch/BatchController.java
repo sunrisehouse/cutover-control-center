@@ -13,7 +13,7 @@ import java.util.Optional;
 public class BatchController {
 
     private static final Logger log = LoggerFactory.getLogger(BatchController.class);
-    private static final long CACHE_MS = 10_000; // many screens open → Scheduler queried at most every 10s
+    private static final long CACHE_MS = 10_000; // many screens open → the job scheduler is queried at most every 10s
 
     public record Result(boolean enabled, String source, Long fetchedAt, String error, List<BatchJob> items) {
     }
@@ -38,7 +38,7 @@ public class BatchController {
                     .filter(b -> b != null && b.id != null).toList();
             return last = new Result(true, name, now, null, items);
         } catch (Exception e) {
-            log.warn("Scheduler fetch failed: {}", e.toString());
+            log.warn("Job scheduler fetch failed: {}", e.toString());
             return last = new Result(true, name, now, e.getMessage() != null ? e.getMessage() : e.toString(), last.items());
         }
     }

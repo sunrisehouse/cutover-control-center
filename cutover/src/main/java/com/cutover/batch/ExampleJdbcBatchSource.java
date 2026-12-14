@@ -20,10 +20,10 @@ import java.util.List;
  * <pre>{@code
  * @Component
  * public class SchedulerBatchSource implements BatchSource {
- *     private final SchedulerRepository sch;                   // 다른 모듈의 조회 클래스
- *     public SchedulerBatchSource(SchedulerRepository sch) { this.sch = sch; }
+ *     private final JobRepository repo;                     // 다른 모듈의 조회 클래스
+ *     public SchedulerBatchSource(JobRepository repo) { this.repo = repo; }
  *     public List<BatchJob> fetch() {
- *         return sch.selectCutoverJobs().stream().map(r -> {
+ *         return repo.selectCutoverJobs().stream().map(r -> {
  *             BatchJob b = new BatchJob();
  *             b.id = r.getJobId();  b.name = r.getJobNm();  b.status = r.getStatNm();
  *             b.startAt = r.getStartDt();  b.endAt = r.getEndDt();
@@ -35,7 +35,7 @@ import java.util.List;
  */
 @Component
 @ConditionalOnProperty(name = "batch.example", havingValue = "true")
-public class ExampleSchedulerBatchSource implements BatchSource {
+public class ExampleJdbcBatchSource implements BatchSource {
 
     // TODO 실제 잡 스케줄러 테이블·컬럼명으로 교체 (이행 대상 배치만 조회)
     private static final String SQL = """
@@ -55,7 +55,7 @@ public class ExampleSchedulerBatchSource implements BatchSource {
 
     private final JdbcTemplate jdbc;
 
-    public ExampleSchedulerBatchSource(@Qualifier("schedulerJdbcTemplate") JdbcTemplate jdbc) {
+    public ExampleJdbcBatchSource(@Qualifier("schedulerJdbcTemplate") JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

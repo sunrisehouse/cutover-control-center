@@ -5,12 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * One cutover-target batch job from Scheduler. Fill what you have; only id is required.
+ * One cutover-target batch job from the job scheduler. Fill what you have; only id is required.
  * <pre>{@code
  * BatchJob b = new BatchJob();
  * b.id = r.getJobId();            // 작업ID
  * b.name = r.getJobNm();          // 작업명
- * b.status = r.getStatNm();       // 상태 text as Scheduler shows it
+ * b.status = r.getStatNm();       // 상태 text as the job scheduler shows it
  * b.startAt = r.getStartDt();     // 시작시각
  * b.endAt = r.getEndDt();         // 종료시각
  * b.extra.put("에이전트", r.getAgentNm());   // any other column you want on the screen

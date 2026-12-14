@@ -9,7 +9,7 @@ datasource:
     password: ""
     # driver-class-name: oracle.jdbc.OracleDriver
   scheduler:
-    url: jdbc:h2:mem:scheduler      # 예) jdbc:oracle:thin:@host:1521/SERVICE
+    url: jdbc:h2:mem:scheduler     # 예) jdbc:oracle:thin:@host:1521/SERVICE
     username: sa
     password: ""
     # driver-class-name: oracle.jdbc.OracleDriver

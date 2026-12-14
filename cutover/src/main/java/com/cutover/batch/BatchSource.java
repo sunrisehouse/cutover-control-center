@@ -3,20 +3,20 @@ package com.cutover.batch;
 import java.util.List;
 
 /**
- * Reads cutover-target batch jobs from Scheduler. Implement once and register as a Spring bean;
+ * Reads cutover-target batch jobs from the job scheduler. Implement once and register as a Spring bean;
  * the 배치 screen calls {@link #fetch()} when opened, on 조회, and every minute while auto refresh is on.
  *
  * <pre>{@code
  * @Component
  * public class SchedulerBatchSource implements BatchSource {
  *
- *     private final SchedulerRepository sch;   // your existing Scheduler query class
+ *     private final JobRepository repo;     // your existing job scheduler query class
  *
- *     public SchedulerBatchSource(SchedulerRepository sch) { this.sch = sch; }
+ *     public SchedulerBatchSource(JobRepository repo) { this.repo = repo; }
  *
  *     @Override
  *     public List<BatchJob> fetch() {
- *         return sch.selectCutoverJobs().stream().map(r -> {
+ *         return repo.selectCutoverJobs().stream().map(r -> {
  *             BatchJob b = new BatchJob();
  *             b.id = r.getJobId();
  *             b.name = r.getJobNm();

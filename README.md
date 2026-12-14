@@ -5,7 +5,7 @@
 - 엑셀로 관리하는 이행 시나리오를 **복사·붙여넣기**로 등록합니다 (DRM 파일도 가능).
 - 메신저에 올라온 진행 보고를 **복사·붙여넣기**하면 실제 시작·종료 시각과 상태가 반영됩니다.
 - 사내 메신저 API 를 연결하면 진행 보고가 **자동으로** 반영됩니다 (붙여넣기와 같은 규칙).
-- ALM(Application Lifecycle Management, WBS·프로그램 실적·결함 관리) 시스템의 결함과 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
+- ALM(Application Lifecycle Management, WBS·프로그램 실적·결함 관리) 시스템의 결함과 잡 스케줄러(Job Scheduler)의 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
 
 ## 목차
 
@@ -17,7 +17,7 @@
 - [빌드 · 실행](#빌드--실행)
 - [설정](#설정)
 - [사용법](#사용법)
-- [메신저 · 결함 · 잡 스케줄러 배치 연결](#메신저--결함--잡 스케줄러-배치-연결)
+- [메신저 · 결함 · 잡 스케줄러 배치 연결](#메신저--결함--잡-스케줄러-배치-연결)
 - [REST API](#rest-api)
 - [데이터 저장](#데이터-저장)
 - [다른 멀티모듈 프로젝트에 넣기](#다른-멀티모듈-프로젝트에-넣기)
@@ -119,7 +119,7 @@ cutover-control-center/            루트 (모듈 묶음)
       ├─ java/com/cutover/
       │  ├─ CutoverApplication.java
       │  ├─ BoardController.java, BoardRepository.java   시나리오 · 진행 이력 API
-      │  ├─ DataSourceConfig.java                        DB 여러 개 (H2 / defect / scheduler)
+      │  ├─ DataSourceConfig.java                        DB 여러 개 (H2 / alm / scheduler)
       │  ├─ chat/    ChatSource(인터페이스), ChatMessage, ChatMonitor, 샘플 구현
       │  ├─ defect/  DefectSource(인터페이스), Defect, DefectMonitor, 예시·샘플 구현
       │  └─ batch/   BatchSource(인터페이스), BatchJob, BatchController, 예시·샘플 구현
@@ -199,7 +199,7 @@ JDBC 드라이버는 build.gradle 에 추가합니다 (예: `runtimeOnly 'com.or
 
 ```java
 @Qualifier("almJdbcTemplate") JdbcTemplate alm          // @Qualifier("almDataSource") DataSource
-@Qualifier("schedulerJdbcTemplate") JdbcTemplate sch
+@Qualifier("schedulerJdbcTemplate") JdbcTemplate scheduler
 JdbcTemplate jdbc                                        // 이름 없이 주입하면 이 서비스 H2
 ```
 
@@ -254,7 +254,7 @@ JdbcTemplate jdbc                                        // 이름 없이 주입
 |---|---|---|---|
 | 메신저 진행 보고 | `com.cutover.chat.ChatSource` | `ChatMessage` | `SampleChatSource` (파일) |
 | 결함 | `com.cutover.defect.DefectSource` | `Defect` | `ExampleJdbcDefectSource` |
-| 배치 | `com.cutover.batch.BatchSource` | `BatchJob` | `ExampleSchedulerBatchSource` |
+| 배치 | `com.cutover.batch.BatchSource` | `BatchJob` | `ExampleJdbcBatchSource` |
 
 ### 방법 A — 다른 모듈의 조회 클래스 사용
 
@@ -310,7 +310,7 @@ public class MessengerChatSource implements ChatSource {
 
 ### 방법 B — SQL 로 직접 조회 (예시 구현체)
 
-`ExampleJdbcDefectSource` / `ExampleSchedulerBatchSource` 의 SQL 에서 테이블·컬럼명만 실제 이름으로 바꾸고(별칭 `AS id` 등은 유지), `db.yml` 에 DB 접속정보와 `defect.example: true` / `batch.example: true` 를 넣습니다.
+`ExampleJdbcDefectSource` / `ExampleJdbcBatchSource` 의 SQL 에서 테이블·컬럼명만 실제 이름으로 바꾸고(별칭 `AS id` 등은 유지), `db.yml` 에 DB 접속정보와 `defect.example: true` / `batch.example: true` 를 넣습니다.
 
 ### 필드
 

@@ -14,7 +14,7 @@ spring:
     init:
       mode: always
 
-# ALM · Scheduler DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
+# ALM · Job scheduler DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
 datasource:
   alm:
     url: jdbc:h2:mem:alm
@@ -36,7 +36,7 @@ defect:
   test-round: 최종이행 사전수행   # ExampleJdbcDefectSource 조회 조건 (테스트차수)
 
 batch:
-  example: false          # true: ExampleSchedulerBatchSource (SQL 로 잡 스케줄러 DB 조회) 사용
+  example: false          # true: ExampleJdbcBatchSource (SQL 로 잡 스케줄러 DB 조회) 사용
 
 chat:
   # 메신저 조회 주기(ms). com.cutover.chat.ChatSource 를 구현하면 진행 보고가 자동 반영됨
