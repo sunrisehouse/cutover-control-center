@@ -182,23 +182,30 @@ const api = async (path, body) => {
 };
 const setState = st => { VER = st.ver; S = st.data?.scenario || []; META = st.data?.meta || {}; E = st.events; render(); return st };
 const refresh = () => api('/api/state').then(setState);
-// PC 보안 프로그램(DLP)이 큰 요청 본문을 '첨부파일 전송'으로 차단하므로 요청 하나를 CHUNK 글자 이하로 나눠 보냄
-const CHUNK = 6000;
+// PC 보안 프로그램(DLP)이 큰 요청 본문을 '첨부파일 전송'으로 차단하므로 요청 하나를 CHUNK 바이트(UTF-8) 이하로 나눠 보냄.
+// 그래도 차단되면 주소에 ?chunk=2000 처럼 붙여 더 작게 (예: http://서버:8080/?chunk=2000#admin)
+const CHUNK = Math.max(500, +new URLSearchParams(location.search).get('chunk') || 4000);
+// JSON 문자열 안에 들어갈 때의 UTF-8 바이트 수 (한글 3바이트, " 와 \ 는 이스케이프로 2바이트)
+const jsonBytes = ch => { const c = ch.codePointAt(0); return c === 34 || c === 92 ? 2 : c < 32 ? 6 : c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4 };
+const strBytes = str => { let n = 0; for (const ch of str) n += jsonBytes(ch); return n };
 const sendEvents = async list => {
   const all = list.map(e => ({ k: e.k, s: e.s, t: Math.round(e.t), txt: e.txt, src: e.src }));
   let st = null, added = 0, batch = [], size = 0;
   const flush = async () => { if (!batch.length) return; st = await api('/api/events', batch); added += st.added || 0; batch = []; size = 0 };
-  for (const e of all) { const n = JSON.stringify(e).length; if (batch.length && size + n > CHUNK) await flush(); batch.push(e); size += n }
+  for (const e of all) { const n = strBytes(JSON.stringify(e)); if (batch.length && size + n > CHUNK) await flush(); batch.push(e); size += n }
   await flush();
   if (!st) st = await api('/api/state');
   st.added = added; return setState(st);
 };
 const sendScenario = async body => {
   const json = JSON.stringify(body);
-  if (json.length <= CHUNK) return api('/api/scenario', body).then(setState);
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n = Math.ceil(json.length / CHUNK);
+  if (strBytes(json) <= CHUNK) return api('/api/scenario', body).then(setState);
+  const room = CHUNK - 100, pieces = []; let cur = '', size = 0; // 100 = 조각 머리(id, i, n) 몫
+  for (const ch of json) { const b = jsonBytes(ch); if (size + b > room) { pieces.push(cur); cur = ''; size = 0 } cur += ch; size += b }
+  if (cur) pieces.push(cur);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n = pieces.length;
   let r;
-  for (let i = 0; i < n; i++) r = await api('/api/scenario/part', { id, i, n, data: json.slice(i * CHUNK, (i + 1) * CHUNK) });
+  for (let i = 0; i < n; i++) r = await api('/api/scenario/part', { id, i, n, data: pieces[i] });
   return setState(r.state);
 };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
