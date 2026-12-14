@@ -14,10 +14,10 @@ import javax.sql.DataSource;
 /**
  * DataSources.
  * - spring.datasource : this app's own H2 DB (primary; used by BoardRepository, @Transactional)
- * - datasource.defect   : 결함관리 DB    → @Qualifier("defectJdbcTemplate") / @Qualifier("defectDataSource")
+ * - datasource.alm      : ALM DB      → @Qualifier("almJdbcTemplate") / @Qualifier("almDataSource")
  * - datasource.scheduler : Scheduler DB → @Qualifier("schedulerJdbcTemplate") / @Qualifier("schedulerDataSource")
  *   Each is created only when its url is set (connection info in ./db.yml; temporary H2 memory DB until replaced).
- * To add another DB, copy the three defect methods and change "defect" to the new name.
+ * To add another DB, copy the three alm methods and change "alm" to the new name.
  */
 @Configuration
 public class DataSourceConfig {
@@ -42,23 +42,23 @@ public class DataSourceConfig {
         return new JdbcTemplate(dataSource);
     }
 
-    // ---- Defect tracker ----
+    // ---- ALM (WBS, program progress, defects) ----
     @Bean
-    @ConfigurationProperties("datasource.defect")
-    @ConditionalOnProperty("datasource.defect.url")
-    public DataSourceProperties defectDataSourceProperties() {
+    @ConfigurationProperties("datasource.alm")
+    @ConditionalOnProperty("datasource.alm.url")
+    public DataSourceProperties almDataSourceProperties() {
         return new DataSourceProperties();
     }
 
     @Bean
-    @ConditionalOnProperty("datasource.defect.url")
-    public DataSource defectDataSource(@Qualifier("defectDataSourceProperties") DataSourceProperties p) {
+    @ConditionalOnProperty("datasource.alm.url")
+    public DataSource almDataSource(@Qualifier("almDataSourceProperties") DataSourceProperties p) {
         return p.initializeDataSourceBuilder().build();
     }
 
     @Bean
-    @ConditionalOnProperty("datasource.defect.url")
-    public JdbcTemplate defectJdbcTemplate(@Qualifier("defectDataSource") DataSource ds) {
+    @ConditionalOnProperty("datasource.alm.url")
+    public JdbcTemplate almJdbcTemplate(@Qualifier("almDataSource") DataSource ds) {
         return new JdbcTemplate(ds);
     }
 

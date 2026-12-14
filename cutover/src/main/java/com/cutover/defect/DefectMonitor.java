@@ -66,7 +66,7 @@ public class DefectMonitor {
             firstPoll = false;
             snap = new Snapshot(true, name, pollMs, now, null, ver.incrementAndGet(), items);
         } catch (Exception e) {
-            log.warn("Defect tracker fetch failed: {}", e.toString());
+            log.warn("ALM defect fetch failed: {}", e.toString());
             snap = new Snapshot(true, name, pollMs, now, String.valueOf(e.getMessage() != null ? e.getMessage() : e),
                     ver.incrementAndGet(), snap.items());
         }

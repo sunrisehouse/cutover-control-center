@@ -5,7 +5,7 @@
 - 엑셀로 관리하는 이행 시나리오를 **복사·붙여넣기**로 등록합니다 (DRM 파일도 가능).
 - 메신저에 올라온 진행 보고를 **복사·붙여넣기**하면 실제 시작·종료 시각과 상태가 반영됩니다.
 - 사내 메신저 API 를 연결하면 진행 보고가 **자동으로** 반영됩니다 (붙여넣기와 같은 규칙).
-- 결함관리 시스템(Defect Tracking System)의 결함과 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
+- ALM(Application Lifecycle Management, WBS·프로그램 실적·결함 관리) 시스템의 결함과 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
 
 ## 목차
 
@@ -51,7 +51,7 @@ cd cutover-control-center
 |---|---|
 | **상황판** | Level 1·2 단계별 막대 그래프(계획 vs 실제, 현재 시각 선) + 진행 중 작업 목록. `전체 / 진행 중만` 선택 |
 | **시나리오** | 시나리오 목록. ID·담당팀·보고자·확인자로 검색, 계획/실제 시작·종료, 소요, 차이(분), 상태별 건수 |
-| **결함** | 결함관리 시스템의 결함 목록. 1분마다 조회, 신규·미종료·처리예정 초과·상태별 건수 |
+| **결함** | ALM 결함 목록. 1분마다 조회, 신규·미종료·처리예정 초과·상태별 건수 |
 | **배치** | 잡 스케줄러 이행 대상 배치. 대기·실행중·정상·실패 건수, 실패 강조, 1분 자동 조회 |
 | **관리자** | ① 시나리오 등록(엑셀 붙여넣기) ② 진행상황 반영(채팅 붙여넣기) ③ 작업 상태 수정 ④ 진행상황 초기화 · CSV 내보내기 |
 
@@ -65,7 +65,7 @@ cd cutover-control-center
 |---|---|
 | 언어 · 런타임 | Java 17 (`options.release = 17`) |
 | 서버 | Spring Boot 3.5.13 (Web, JDBC, Scheduling) |
-| DB | H2 2.x 파일 모드 (이 서비스), 외부 DB 는 JDBC 로 추가 (결함관리 · 잡 스케줄러) |
+| DB | H2 2.x 파일 모드 (이 서비스), 외부 DB 는 JDBC 로 추가 (ALM · 잡 스케줄러) |
 | 빌드 | Gradle 8.8 (wrapper), 멀티모듈 |
 | 화면 | HTML · CSS · JavaScript 파일 하나 (`index.html`, 외부 라이브러리 없음, 엑셀(.xlsx)도 직접 해석) |
 
@@ -87,7 +87,7 @@ flowchart LR
   end
   H2[(H2 파일<br/>data/cutover.mv.db)]
   MSG[[사내 메신저 API<br/>ChatSource]]
-  DT[[결함관리 시스템<br/>DefectSource]]
+  DT[[ALM<br/>DefectSource]]
   JS[[잡 스케줄러<br/>BatchSource]]
 
   UI -- 엑셀 · 채팅 붙여넣기 --> P --> B --> H2
@@ -99,7 +99,7 @@ flowchart LR
 
 - 채팅 해석은 **브라우저 한 곳**(`parseChat`)에서만 합니다. 붙여넣기와 메신저 자동 반영이 같은 규칙을 씁니다.
 - 서버는 시나리오(JSON 한 덩어리)와 진행 이력(이벤트)을 저장하고, 상태(진행·완료·지연·선행위반 등)는 화면이 이벤트로부터 계산합니다.
-- 외부 시스템(메신저 · 결함관리 · 잡 스케줄러)은 인터페이스 뒤에 있어서, 구현 클래스만 바꾸면 됩니다.
+- 외부 시스템(메신저 · ALM · 잡 스케줄러)은 인터페이스 뒤에 있어서, 구현 클래스만 바꾸면 됩니다.
 
 ---
 
@@ -166,7 +166,7 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 |---|---|---|
 | `server.port` | 8080 | |
 | `spring.datasource.url` | `jdbc:h2:file:./data/cutover` | 이 서비스 DB |
-| `datasource.defect.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | 결함관리 · 잡 스케줄러 DB |
+| `datasource.alm.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | ALM · 잡 스케줄러 DB |
 | `chat.poll-ms` | 10000 | 메신저 조회 주기(ms) |
 | `chat.sample-file` | (없음) | 메신저 API 없이 시험할 파일 (`HH:mm\|보낸사람\|메시지` 한 줄씩) |
 | `defect.poll-ms` | 60000 | 결함 조회 주기(ms) |
@@ -182,7 +182,7 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 
 ```yaml
 datasource:
-  defect:
+  alm:
     url: jdbc:oracle:thin:@host:1521/SERVICE
     username: user
     password: pass
@@ -198,7 +198,7 @@ JDBC 드라이버는 build.gradle 에 추가합니다 (예: `runtimeOnly 'com.or
 코드에서 각 DB 사용:
 
 ```java
-@Qualifier("defectJdbcTemplate") JdbcTemplate defect       // @Qualifier("defectDataSource") DataSource
+@Qualifier("almJdbcTemplate") JdbcTemplate alm          // @Qualifier("almDataSource") DataSource
 @Qualifier("schedulerJdbcTemplate") JdbcTemplate sch
 JdbcTemplate jdbc                                        // 이름 없이 주입하면 이 서비스 H2
 ```
@@ -281,7 +281,7 @@ public class TrackerDefectSource implements DefectSource {
 - 클래스가 `com.cutover` 밖의 패키지에 있으면 `db.yml` 의 `cutover.scan-packages` 에 그 패키지를 적습니다.
 - 모듈 의존성은 회사 쪽 루트 build.gradle 에 추가하면 `cutover/build.gradle` 을 고치지 않아도 됩니다.
   ```gradle
-  project(':cutover') { dependencies { implementation project(':defect-core') } }
+  project(':cutover') { dependencies { implementation project(':alm-core') } }
   ```
 
 ### 메신저 연결
@@ -314,7 +314,7 @@ public class MessengerChatSource implements ChatSource {
 
 ### 필드
 
-**Defect** (결함관리 시스템의 결함 목록 순서): `id` 결함번호 · `stage` 결함발생단계 · `project` 프로젝트구분 · `bizLv1` / `bizLv2` 업무LV1·2 · `menu` 대메뉴 · `title` 결함제목 · `checkTarget` 점검대상여부 · `status` 결함상태 · `screenChecker` 화면점검담당자 · `occurredAt` / `dueAt` / `resolvedAt` 발생·처리예정·해결시점 · `fixer` 결함조치담당자 · `severity` 심각도 · `type` 결함유형 · `screenNo` 화면번호 · `testRound` 테스트차수
+**Defect** (ALM 결함 목록 순서): `id` 결함번호 · `stage` 결함발생단계 · `project` 프로젝트구분 · `bizLv1` / `bizLv2` 업무LV1·2 · `menu` 대메뉴 · `title` 결함제목 · `checkTarget` 점검대상여부 · `status` 결함상태 · `screenChecker` 화면점검담당자 · `occurredAt` / `dueAt` / `resolvedAt` 발생·처리예정·해결시점 · `fixer` 결함조치담당자 · `severity` 심각도 · `type` 결함유형 · `screenNo` 화면번호 · `testRound` 테스트차수
 
 - 결함상태에 "종료"가 들어가거나 해결시점이 있으면 종료로 봅니다.
 - 서버가 켜진 뒤 새로 나타난 결함은 30분간 "신규"로 표시합니다 (첫 조회 때 있던 것은 신규 아님).
@@ -342,7 +342,7 @@ public class MessengerChatSource implements ChatSource {
 | `POST /api/chat/applied` | 반영한 위치와 미처리 줄 `{upTo, bad:[...]}` |
 | `POST /api/chat/refresh` | 메신저 즉시 조회 |
 | `GET /api/defects` | 결함 마지막 조회 결과 |
-| `POST /api/defects/refresh` | 결함관리 시스템 즉시 조회 |
+| `POST /api/defects/refresh` | ALM 즉시 조회 |
 | `GET /api/batches?refresh=true` | 잡 스케줄러 배치 (10초 캐시, `refresh=true` 면 새로 조회) |
 
 진행 이력 필드: `k` 시나리오 키 · `s` 상태(`run` 진행, `done` 완료, `issue` 이슈, `wait` 대기) · `t` 시각(epoch ms) · `txt` 원문 · `src` 출처(`chat`, `messenger`, `manual`).

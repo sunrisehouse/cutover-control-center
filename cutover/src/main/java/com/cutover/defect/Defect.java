@@ -33,7 +33,7 @@ public class Defect {
     public LocalDateTime dueAt;      // 결함처리예정시점
     public LocalDateTime resolvedAt; // 결함해결시점
 
-    /** Finished: 결함종료 status or a resolved time. Override if your defect tracker uses other words. */
+    /** Finished: 결함종료 status or a resolved time. Override if your ALM uses other words. */
     public boolean isClosed() {
         return resolvedAt != null || (status != null && status.contains("종료"));
     }

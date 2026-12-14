@@ -14,10 +14,10 @@ spring:
     init:
       mode: always
 
-# Defect tracker · Scheduler DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
+# ALM · Scheduler DB — 임시값 (H2 메모리). 실제 값은 db.yml 에서 교체
 datasource:
-  defect:
-    url: jdbc:h2:mem:defect
+  alm:
+    url: jdbc:h2:mem:alm
     username: sa
     password: ""
   scheduler:
@@ -30,9 +30,9 @@ datasource:
 #     name: ./logs/cutover.log
 
 defect:
-  # Defect tracker polling interval (ms). Implement com.cutover.defect.DefectSource to enable.
+  # ALM defect polling interval (ms). Implement com.cutover.defect.DefectSource to enable.
   poll-ms: 60000
-  example: false          # true: ExampleJdbcDefectSource (SQL 로 결함관리 DB 조회) 사용
+  example: false          # true: ExampleJdbcDefectSource (SQL 로 ALM DB 조회) 사용
   test-round: 최종이행 사전수행   # ExampleJdbcDefectSource 조회 조건 (테스트차수)
 
 batch:
