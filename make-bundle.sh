@@ -27,10 +27,9 @@ mkdir -p export
 STAMP=$(date +%Y%m%d-%H%M)
 git bundle create "export/cutover-$STAMP.bundle" "$RANGE"
 git archive --format=zip -o "export/cutover-$STAMP.zip" "$BR" cutover
-git tag -f "$TAG" "$BR" >/dev/null
-
 echo
 echo "만든 파일 (범위: $RANGE)"
 ls -l "export/cutover-$STAMP".*
 echo "포함된 커밋:"
 if [ "$RANGE" = "$BR" ]; then git log --oneline -5 "$BR"; echo "  ..."; else git log --oneline "$RANGE"; fi
+git tag -f "$TAG" "$BR" >/dev/null
