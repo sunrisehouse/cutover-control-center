@@ -7,7 +7,7 @@
 # 지난 반입 시점은 로컬 태그 last-export 로 기억합니다.
 set -euo pipefail
 cd "$(dirname "$0")"
-BR=main
+BR=${BR:-main}   # 다른 브랜치: BR=브랜치명 ./make-bundle.sh
 TAG=last-export
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then

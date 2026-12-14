@@ -8,7 +8,7 @@ rem       make-bundle.bat --full   전체 (반입 쪽에서 bundle 하나를 놓
 rem 지난 반입 시점은 로컬 태그 last-export 로 기억합니다.
 chcp 65001 >nul
 cd /d "%~dp0"
-set BR=main
+if "%BR%"=="" set BR=main
 set TAG=last-export
 
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmm"') do set STAMP=%%i
