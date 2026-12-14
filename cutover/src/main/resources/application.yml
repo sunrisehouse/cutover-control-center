@@ -42,3 +42,7 @@ chat:
   # 메신저 조회 주기(ms). com.cutover.chat.ChatSource 를 구현하면 진행 보고가 자동 반영됨
   poll-ms: 10000
   # sample-file: chat-sample.txt   # 실제 API 없이 시험: 한 줄에 "HH:mm|보낸사람|메시지"
+
+cutover:
+  # 시나리오·채팅 파일을 두는 서버 폴더. 관리자 화면의 '서버 폴더에서 불러오기' 목록에 나옴 (xlsx·xlsm·txt·tsv·csv)
+  import-dir: ./import
