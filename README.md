@@ -7,7 +7,41 @@
 - 사내 메신저 API 를 연결하면 진행 보고가 **자동으로** 반영됩니다 (붙여넣기와 같은 규칙).
 - ALM 결함, 잡 스케줄러(Scheduler) 이행 대상 배치를 함께 모니터링합니다 (조회 부분은 인터페이스로 연결).
 
-Spring Boot 3.5 · JDK 17 · Gradle 8.8 · H2(파일 DB) · 화면은 HTML 파일 하나(외부 라이브러리 없음).
+## 목차
+
+- [빠른 시작](#빠른-시작)
+- [화면](#화면)
+- [기술 스택](#기술-스택)
+- [구성도](#구성도)
+- [프로젝트 구조](#프로젝트-구조)
+- [빌드 · 실행](#빌드--실행)
+- [설정](#설정)
+- [사용법](#사용법)
+- [메신저 · ALM 결함 · 잡 스케줄러 배치 연결](#메신저--alm-결함--잡 스케줄러-배치-연결)
+- [REST API](#rest-api)
+- [데이터 저장](#데이터-저장)
+- [다른 멀티모듈 프로젝트에 넣기](#다른-멀티모듈-프로젝트에-넣기)
+- [반입(폐쇄망으로 옮기기) 절차](#반입폐쇄망으로-옮기기-절차)
+- [개발 가이드](#개발-가이드)
+- [문제 해결](#문제-해결)
+- [주의](#주의)
+
+---
+
+## 빠른 시작
+
+필요한 것: **JDK 17 이상**. Gradle 은 wrapper(`gradlew`)가 받아옵니다.
+
+```bash
+git clone -b main https://github.com/sunrisehouse/cutover-control-center.git
+cd cutover-control-center
+./gradlew :cutover:bootRun --args='--alm.sample=true --batch.sample=true'
+```
+
+1. 브라우저에서 `http://localhost:8080/#admin` 을 엽니다.
+2. ① 칸에 엑셀 시나리오를 붙여넣고 [시나리오 저장].
+3. ② 칸에 메신저 진행 보고를 붙여넣고 [반영].
+4. 상단 **상황판** 메뉴에서 결과를 봅니다. (`sample=true` 로 결함·배치 화면은 가짜 데이터가 나옵니다)
 
 ---
 
@@ -22,6 +56,50 @@ Spring Boot 3.5 · JDK 17 · Gradle 8.8 · H2(파일 DB) · 화면은 HTML 파�
 | **관리자** | ① 시나리오 등록(엑셀 붙여넣기) ② 진행상황 반영(채팅 붙여넣기) ③ 작업 상태 수정 ④ 진행상황 초기화 · CSV 내보내기 |
 
 여러 사람이 접속해도 같은 데이터를 봅니다. 화면은 5초마다 변경을 확인해 갱신합니다.
+
+---
+
+## 기술 스택
+
+| 구분 | 사용 |
+|---|---|
+| 언어 · 런타임 | Java 17 (`options.release = 17`) |
+| 서버 | Spring Boot 3.5.13 (Web, JDBC, Scheduling) |
+| DB | H2 2.x 파일 모드 (이 서비스), 외부 DB 는 JDBC 로 추가 (ALM · 잡 스케줄러) |
+| 빌드 | Gradle 8.8 (wrapper), 멀티모듈 |
+| 화면 | HTML · CSS · JavaScript 파일 하나 (`index.html`, 외부 라이브러리 없음, 엑셀(.xlsx)도 직접 해석) |
+
+---
+
+## 구성도
+
+```mermaid
+flowchart LR
+  subgraph 브라우저["브라우저 (index.html)"]
+    UI[상황판 · 시나리오 · 결함 · 배치 · 관리자]
+    P[채팅 해석기<br/>parseChat]
+  end
+  subgraph 서버["Spring Boot (cutover)"]
+    B[BoardController<br/>시나리오 · 진행 이력]
+    CM[ChatMonitor]
+    DM[DefectMonitor]
+    BC[BatchController]
+  end
+  H2[(H2 파일<br/>data/cutover.mv.db)]
+  MSG[[사내 메신저 API<br/>ChatSource]]
+  ALM[[ALM<br/>DefectSource]]
+  JS[[잡 스케줄러<br/>BatchSource]]
+
+  UI -- 엑셀 · 채팅 붙여넣기 --> P --> B --> H2
+  MSG -- 10초 --> CM -- 새 메시지 --> P
+  ALM -- 1분 --> DM --> UI
+  JS -- 조회 시 --> BC --> UI
+  B -- 5초마다 변경 확인 --> UI
+```
+
+- 채팅 해석은 **브라우저 한 곳**(`parseChat`)에서만 합니다. 붙여넣기와 메신저 자동 반영이 같은 규칙을 씁니다.
+- 서버는 시나리오(JSON 한 덩어리)와 진행 이력(이벤트)을 저장하고, 상태(진행·완료·지연·선행위반 등)는 화면이 이벤트로부터 계산합니다.
+- 외부 시스템(메신저 · ALM · 잡 스케줄러)은 인터페이스 뒤에 있어서, 구현 클래스만 바꾸면 됩니다.
 
 ---
 
@@ -248,6 +326,42 @@ public class MessengerChatSource implements ChatSource {
 
 ---
 
+## REST API
+
+모두 JSON 입니다. 화면이 쓰는 API 이고, 다른 시스템에서 호출해도 됩니다 (인증 없음).
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `GET /api/ver` | 변경 확인용 버전 `{ver, dver, cver, capplied}` (진행 이력 · 결함 · 메신저) |
+| `GET /api/state` | 시나리오 + 진행 이력 전체 |
+| `POST /api/scenario` | 시나리오 저장 `{"scenario":[...], "meta":{...}}` |
+| `POST /api/events` | 진행 이력 추가 `[{k, s, t, txt, src}]` — 같은 (k, s, t) 는 건너뜀 |
+| `POST /api/events/delete` | 진행 이력 삭제 `[id, ...]` |
+| `POST /api/events/reset` | 진행 이력 전체 삭제 (시나리오는 유지) |
+| `GET /api/chat?after=seq` | 메신저에서 받은 메시지 (기본: 아직 반영 안 된 것) + 연동 상태 |
+| `POST /api/chat/applied` | 반영한 위치와 미처리 줄 `{upTo, bad:[...]}` |
+| `POST /api/chat/refresh` | 메신저 즉시 조회 |
+| `GET /api/defects` | ALM 결함 마지막 조회 결과 |
+| `POST /api/defects/refresh` | ALM 즉시 조회 |
+| `GET /api/batches?refresh=true` | 잡 스케줄러 배치 (10초 캐시, `refresh=true` 면 새로 조회) |
+
+진행 이력 필드: `k` 시나리오 키 · `s` 상태(`run` 진행, `done` 완료, `issue` 이슈, `wait` 대기) · `t` 시각(epoch ms) · `txt` 원문 · `src` 출처(`chat`, `messenger`, `manual`).
+
+---
+
+## 데이터 저장
+
+| 위치 | 내용 |
+|---|---|
+| H2 `kv` 테이블 | `data` 시나리오 JSON, `ver` 변경 버전, `chatResetAt` 마지막 진행상황 초기화 시각 |
+| H2 `events` 테이블 | 진행 이력 (`UNIQUE(k, s, t)` 로 중복 방지) |
+| 서버 메모리 | 메신저 수신 메시지, ALM 결함 조회 결과, 배치 캐시 (재시작하면 다시 조회) |
+| 브라우저 localStorage | 막대 그래프 보기(`전체 / 진행 중만`) 같은 개인 화면 설정 |
+
+테이블은 `schema.sql` 로 시작할 때 만듭니다(이미 있으면 그대로). **백업은 서버를 끄고 `data/cutover.mv.db` 를 복사**하거나, 관리자 페이지의 CSV 내보내기를 씁니다.
+
+---
+
 ## 다른 멀티모듈 프로젝트에 넣기
 
 1. `cutover` 폴더를 그 프로젝트 루트 아래에 복사합니다.
@@ -301,8 +415,44 @@ robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF d
 
 ---
 
+## 개발 가이드
+
+| 바꾸고 싶은 것 | 고칠 곳 |
+|---|---|
+| 화면 · 그래프 · 건수 | `cutover/src/main/resources/static/index.html` (HTML · CSS · JS 모두 이 파일) |
+| 엑셀 열 인식 · 병합 셀 처리 | `index.html` 의 `buildScenario`, `readTsv`, `readXlsx` |
+| 채팅 해석 규칙 (상태 단어, 시각) | `index.html` 의 `parseChat` |
+| 상태 · 지연 · 선행 계산 | `index.html` 의 `derive` |
+| 저장 · API | `BoardController`, `BoardRepository`, `schema.sql` |
+| 외부 연동 | `chat/`, `alm/`, `batch/` 의 인터페이스 구현 |
+
+- 실행: `./gradlew :cutover:bootRun` — 실행 위치가 `cutover/` 라서 `cutover/db.yml` 이 적용됩니다.
+- 화면만 고칠 때는 서버를 재시작하지 않아도 브라우저 새로고침이면 되지만, jar 로 실행 중이면 다시 빌드해야 합니다.
+- 자동 테스트는 아직 없습니다. 고친 뒤에는 샘플 실행(`--alm.sample=true --batch.sample=true --chat.sample-file=...`)으로 화면을 확인합니다.
+- 브랜치: `main` 이 반입 기준입니다. 반입 파일은 `make-bundle` 로 `main` 에서 만듭니다.
+
+---
+
+## 문제 해결
+
+| 증상 | 확인할 것 |
+|---|---|
+| "서버에 연결할 수 없습니다" | `index.html` 을 파일로 직접 열었는지 — 서버 주소(`http://서버:8080`)로 접속해야 합니다 |
+| 다른 PC 에서 접속 안 됨 | 서버 PC 방화벽에서 8080 포트 허용 |
+| 빌드 시 라이브러리를 못 받음 | `NEXUS_URL` 설정(사용자 gradle.properties), Gradle 본체 다운로드 주소 |
+| `Could not resolve ... spring-boot-gradle-plugin` | Nexus 에 있는 3.5.x 버전으로 `cutover/build.gradle` 의 버전 변경 |
+| 엑셀 업로드가 안 됨 | DRM 파일입니다 — 엑셀에서 복사해 ① 칸에 붙여넣기 |
+| 시작시간이 비거나 `00년 01월 00일` | 병합 셀입니다 — 윗행 일정을 이어받으므로 정상 |
+| 채팅이 "미처리"로 빠짐 | 시나리오ID 가 등록돼 있는지, 상태 단어(시작·완료·오류 등)가 있는지 |
+| 결함 · 배치 화면 "연동 안 됨" | 구현 클래스가 빈으로 등록됐는지, 다른 패키지면 `cutover.scan-packages` |
+| 결함 · 배치 · 메신저 조회 오류 | 화면의 빨간 오류 문구, `db.yml` 접속정보, JDBC 드라이버 의존성 |
+| `java ... ` 실행 시 포트 사용 중 | `--server.port=9090` 처럼 다른 포트 |
+
+---
+
 ## 주의
 
 - 이 저장소는 공개 저장소입니다. **회사명·내부 주소·실명·접속정보를 커밋하지 마세요.** 회사 정보는 `db.yml` 과 사용자 gradle.properties 에만 둡니다.
 - 관리자 페이지에 로그인이 없습니다. 접속 가능한 사람은 누구나 시나리오 교체·초기화를 할 수 있습니다.
 - 실제 메신저 복사 형식이 다르면 "미처리" 목록을 확인하고 파싱 규칙을 맞춰야 할 수 있습니다.
+- 라이선스는 아직 정하지 않았습니다. 공개 저장소이므로 외부 사용을 허용하려면 `LICENSE` 파일을 추가하세요.
