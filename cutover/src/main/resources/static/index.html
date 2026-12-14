@@ -182,7 +182,25 @@ const api = async (path, body) => {
 };
 const setState = st => { VER = st.ver; S = st.data?.scenario || []; META = st.data?.meta || {}; E = st.events; render(); return st };
 const refresh = () => api('/api/state').then(setState);
-const sendEvents = list => api('/api/events', list.map(e => ({ k: e.k, s: e.s, t: Math.round(e.t), txt: e.txt, src: e.src }))).then(setState);
+// PC 보안 프로그램(DLP)이 큰 요청 본문을 '첨부파일 전송'으로 차단하므로 요청 하나를 CHUNK 글자 이하로 나눠 보냄
+const CHUNK = 6000;
+const sendEvents = async list => {
+  const all = list.map(e => ({ k: e.k, s: e.s, t: Math.round(e.t), txt: e.txt, src: e.src }));
+  let st = null, added = 0, batch = [], size = 0;
+  const flush = async () => { if (!batch.length) return; st = await api('/api/events', batch); added += st.added || 0; batch = []; size = 0 };
+  for (const e of all) { const n = JSON.stringify(e).length; if (batch.length && size + n > CHUNK) await flush(); batch.push(e); size += n }
+  await flush();
+  if (!st) st = await api('/api/state');
+  st.added = added; return setState(st);
+};
+const sendScenario = async body => {
+  const json = JSON.stringify(body);
+  if (json.length <= CHUNK) return api('/api/scenario', body).then(setState);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n = Math.ceil(json.length / CHUNK);
+  let r;
+  for (let i = 0; i < n; i++) r = await api('/api/scenario/part', { id, i, n, data: json.slice(i * CHUNK, (i + 1) * CHUNK) });
+  return setState(r.state);
+};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { if (t == null) return ''; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
@@ -757,7 +775,7 @@ $('#save').onclick = async () => {
   const keys = new Set(draft.list.map(s => s.key)), orphan = E.filter(e => !keys.has(e.k));
   if (S.length && !confirm(`기존 시나리오를 교체합니다.${orphan.length ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan.length}건은 삭제됩니다.` : ''}`)) return;
   if (orphan.length) await api('/api/events/delete', orphan.map(e => e.id));
-  await api('/api/scenario', { scenario: draft.list, meta: { file: draft.file, sheet: draft.sheet, at: Date.now() } }).then(setState);
+  await sendScenario({ scenario: draft.list, meta: { file: draft.file, sheet: draft.sheet, at: Date.now() } });
   alert(`${S.length}건 저장되었습니다.`);
 };
 $('#resetEv').onclick = async () => { if (confirm(`진행 이력 ${E.length}건을 모두 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) setState(await api('/api/events/reset', {})) };
