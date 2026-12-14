@@ -417,6 +417,10 @@ robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF d
 
 ## 개발 가이드
 
+**화면 디자인**: `index.html` 맨 위 `:root`의 CSS 변수(색·여백·모서리)로만 스타일을 정합니다. 현재는 Linear 계열 다크 테마입니다.
+디자인 규칙은 저장소의 Claude Code 스킬에 있습니다 — `.claude/skills/awesome-design-md/`(DESIGN.md 참고 자료: linear.app·sentry·vercel)와
+`.claude/skills/design-taste-frontend/`(taste-skill 일부, MIT). 색을 바꿀 때는 JS 문자열에도 hex 대신 `var(--…)`를 쓰세요.
+
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|
 | 화면 · 그래프 · 건수 | `cutover/src/main/resources/static/index.html` (HTML · CSS · JS 모두 이 파일) |

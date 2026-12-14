@@ -5,49 +5,91 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>이행 시나리오 상황판</title>
 <style>
+/* Linear 계열 다크 테마 (.claude/skills/awesome-design-md/design-md/linear.app) — 색은 모두 아래 변수로만 */
+:root{
+  --canvas:#08090a;--s1:#0f1011;--s2:#141516;--s3:#191a1c;--s4:#1e1f22;
+  --line:#23252a;--line-2:#34343a;--line-3:#3e3e44;
+  --ink:#f7f8f8;--ink-2:#d0d6e0;--ink-3:#8a8f98;--ink-4:#62666d;
+  --accent:#5e6ad2;--accent-h:#7581e6;--focus:#5e69d180;
+  --blue:#3b8eea;--green:#3fa66f;--amber:#d9a02b;--red:#e5484d;--gray:#5c6068;--teal:#2bb3a3;--pink:#d6649c;
+  --plan:#2c2e33;--red-bg:#e5484d1f;--amber-bg:#d9a02b1c;--lv1:#1a1c23;--lv2:#14151a;
+  --r-xs:4px;--r-md:8px;--r-lg:12px;
+}
 *{box-sizing:border-box}
-body{margin:0;font:13px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f3f5f8;color:#1d2433}
-header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:#1d2433;color:#fff}
-header b{font-size:15px}header nav{margin-left:auto;display:flex;gap:6px}
-header a{color:#cfd6e4;text-decoration:none;padding:4px 10px;border-radius:4px}header a.on{background:#3b4a6b;color:#fff}
-#meta{color:#9aa6bd;font-size:12px}
-main{padding:14px 18px}
-button{font:inherit;padding:5px 12px;border:1px solid #c5ccd8;background:#fff;border-radius:4px;cursor:pointer}
-button.pri{background:#2f6fed;border-color:#2f6fed;color:#fff}
-input,select,textarea{font:inherit;border:1px solid #c5ccd8;border-radius:4px;padding:5px 8px;background:#fff}
-.box{background:#fff;border:1px solid #dde2ea;border-radius:6px;padding:12px;margin-bottom:12px}
+html{color-scheme:dark}
+body{margin:0;font:13px/1.5 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:var(--accent);color:#fff}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;height:52px;padding:0 20px;background:color-mix(in srgb,var(--canvas) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header b{font-size:14px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
+header b::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--accent)}
+header nav{margin-left:auto;display:flex;gap:2px}
+header a{color:var(--ink-3);text-decoration:none;padding:6px 12px;border-radius:var(--r-md);font-weight:500;transition:color .15s,background .15s}
+header a:hover{color:var(--ink);background:var(--s2)}
+header a.on{color:var(--ink);background:var(--s3);box-shadow:inset 0 0 0 1px var(--line-2)}
+#meta{color:var(--ink-3);font-size:12px}
+main{padding:20px;max-width:1680px;margin:0 auto}
+button{font:inherit;font-weight:500;padding:6px 12px;border:1px solid var(--line-2);background:var(--s2);color:var(--ink);border-radius:var(--r-md);cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+button:hover{background:var(--s4);border-color:var(--line-3)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.pri:hover{background:var(--accent-h);border-color:var(--accent-h)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r-md);padding:6px 10px;background:var(--s1);transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:var(--line-3)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+input[type=checkbox]{accent-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--ink-4)}
+.box{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;margin-bottom:16px;box-shadow:inset 0 1px 0 #ffffff0a}
+.box h2,.box>b:first-child{font-size:14px;font-weight:600;letter-spacing:-.2px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-textarea{width:100%;height:110px;resize:vertical}
-#unmatched{color:#b54708;font-size:12px;white-space:pre-wrap;max-height:120px;overflow:auto}
-.gantt{position:relative;margin-top:6px}
-.g-row{display:flex;align-items:center;height:34px;border-top:1px solid #eef0f4}
-.g-lab{flex:0 0 230px;padding-right:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.g-lab small{color:#6b7488}
+textarea{width:100%;height:120px;resize:vertical;font-family:ui-monospace,"D2Coding",Consolas,monospace;font-size:12px}
+summary{cursor:pointer}
+#unmatched{color:var(--amber);font-size:12px;white-space:pre-wrap;max-height:140px;overflow:auto}
+.gantt{position:relative;margin-top:10px}
+.g-row{display:flex;align-items:center;height:36px;border-top:1px solid var(--line);transition:background .12s}
+.g-row:hover{background:var(--s2)}
+.g-lab{flex:0 0 240px;padding-right:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink-2)}
+.g-lab small{color:var(--ink-3)}
 .g-trk{position:relative;flex:1;height:100%}
-.g-plan{position:absolute;top:7px;height:10px;background:#dfe3ea;border-radius:4px;min-width:3px}
-.g-act{position:absolute;top:19px;height:8px;border-radius:4px;min-width:6px}
-.g-row.sub{height:28px;background:#fafbfc;font-size:12px}.g-row.sub .g-plan{top:5px;height:7px}.g-row.sub .g-act{top:14px;height:6px}
-.seg{margin-left:12px;display:inline-flex;border:1px solid #c9d0dc;border-radius:6px;overflow:hidden;vertical-align:middle}.seg button{border:0;border-radius:0;padding:3px 10px;background:#fff;color:#5b6478;font-weight:normal;cursor:pointer}.seg button.on{background:#2f6fed;color:#fff}
-.sum{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.sum button{padding:4px 12px;border-radius:14px}.sum button.on{border-color:#2f6fed;box-shadow:0 0 0 1px #2f6fed inset}.sum-x{margin-left:8px;color:#5b6478}
-.g-pct{flex:0 0 70px;text-align:right;color:#5b6478}
-.g-axis{display:flex;height:18px;color:#6b7488;font-size:11px}
-.g-tick{position:absolute;top:0;bottom:0;border-left:1px solid #eef0f4}
-.g-tick span{position:absolute;top:-18px;left:-14px}
-.g-now{position:absolute;top:0;bottom:0;border-left:2px solid #dc2626;z-index:1}
-.g-nowlab{position:absolute;transform:translateX(-50%);background:#dc2626;color:#fff;border-radius:3px;padding:0 5px;font-size:11px;white-space:nowrap}
-.g-leg{display:flex;gap:12px;color:#5b6478;font-size:12px;flex-wrap:wrap}
-.g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:4px;vertical-align:middle}
-.tag{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;color:#fff;background:#a0a8b8}
-.tag.pre{background:#6b7488}.tag.ready{background:#0d9488}
-.tag.run{background:#2f6fed}.tag.done{background:#16a34a}.tag.issue{background:#dc2626}.tag.late{background:#f59e0b}
-table{border-collapse:collapse;width:100%;background:#fff}
-th,td{border:1px solid #e1e5ec;padding:4px 6px;text-align:left;white-space:nowrap}
-th{background:#f0f2f6;position:sticky;top:0}
+.g-plan{position:absolute;top:8px;height:9px;background:var(--plan);border-radius:4px;min-width:3px}
+.g-act{position:absolute;top:20px;height:7px;border-radius:4px;min-width:6px}
+.g-row.sub{height:30px;background:var(--canvas);font-size:12px}.g-row.sub:hover{background:var(--s2)}.g-row.sub .g-plan{top:6px;height:7px}.g-row.sub .g-act{top:15px;height:6px}
+.seg{margin-left:12px;display:inline-flex;gap:2px;padding:2px;background:var(--canvas);border:1px solid var(--line);border-radius:999px;vertical-align:middle}
+.seg button{border:0;border-radius:999px;padding:3px 12px;background:transparent;color:var(--ink-3);font-weight:500}
+.seg button:hover{color:var(--ink);background:var(--s2)}
+.seg button.on{background:var(--s4);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+.sum{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.sum button{padding:5px 12px;border-radius:999px;background:var(--s1)}
+.sum button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--s3)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}.sum b{margin-left:4px;color:var(--ink)}
+.sum-x{margin-left:8px;color:var(--ink-3)}
+.g-pct{flex:0 0 76px;text-align:right;color:var(--ink-3)}
+.g-axis{display:flex;height:20px;color:var(--ink-3);font-size:11px}
+.g-tick{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.g-tick span{position:absolute;top:-19px;left:-14px}
+.g-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--red);z-index:1}
+.g-nowlab{position:absolute;transform:translateX(-50%);background:var(--red);color:#fff;border-radius:var(--r-xs);padding:0 6px;font-size:11px;font-weight:600;white-space:nowrap}
+.g-leg{display:flex;gap:14px;color:var(--ink-3);font-size:12px;flex-wrap:wrap;margin-top:6px}
+.g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:5px;vertical-align:middle}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 7px;border-radius:999px;font-size:11px;font-weight:500;color:var(--ink-2);background:var(--s3);box-shadow:inset 0 0 0 1px var(--line-2);white-space:nowrap}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gray)}
+.tag.pre::before{background:var(--ink-3)}.tag.ready::before{background:var(--teal)}
+.tag.run::before{background:var(--blue)}.tag.done::before{background:var(--green)}.tag.issue::before{background:var(--red)}.tag.late::before{background:var(--amber)}
+.tag.issue{color:#ffb4b6;background:var(--red-bg)}.tag.late{color:#f3d08a;background:var(--amber-bg)}
+table{border-collapse:separate;border-spacing:0;width:100%;background:var(--s1)}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;white-space:nowrap}
+th{background:var(--s2);color:var(--ink-3);font-size:12px;font-weight:500;position:sticky;top:0;z-index:1;border-bottom-color:var(--line-2)}
+tbody tr,table tr{transition:background .12s}
+table tr:hover td{background:#ffffff08}
 td.w{white-space:normal;min-width:220px}
-.scroll{max-height:62vh;overflow:auto}
-dialog{border:0;border-radius:8px;padding:16px;width:min(560px,95vw)}
-dialog::backdrop{background:#0005}
-.ev{display:flex;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:4px 0;font-size:12px}.ev>span:not(.tag){flex:1}.ev .tag{flex:none}
+.scroll{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md)}
+.scroll table{background:transparent}
+dialog{border:1px solid var(--line-2);border-radius:var(--r-lg);padding:20px;width:min(580px,95vw);background:var(--s2);color:var(--ink);box-shadow:0 24px 64px #000a}
+dialog::backdrop{background:#000b;backdrop-filter:blur(2px)}
+.ev{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:12px}.ev>span:not(.tag){flex:1}.ev .tag{flex:none}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:10px;border:2px solid var(--s1)}::-webkit-scrollbar-track{background:transparent}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -63,8 +105,8 @@ dialog::backdrop{background:#0005}
 
 <main id="defect" hidden>
   <div class="box">
-    <div class="row" style="justify-content:space-between"><b>결함 모니터링</b><span><span id="dfInfo" style="color:#5b6478;margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
-    <div id="dfErr" style="color:#dc2626;margin-top:6px"></div>
+    <div class="row" style="justify-content:space-between"><b>결함 모니터링</b><span><span id="dfInfo" style="color:var(--ink-3);margin-right:8px"></span><button id="dfNow">지금 조회</button></span></div>
+    <div id="dfErr" style="color:var(--red);margin-top:6px"></div>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
       <input id="dfQ" placeholder="결함번호 · 결함제목 · 담당자 · 화면번호 검색" style="width:300px">
       <select id="dfP" data-k="project" data-all="전체 프로젝트"></select><select id="dfL" data-k="bizLv1" data-all="전체 업무LV1"></select><select id="dfS" data-k="severity" data-all="전체 심각도"></select></div>
@@ -75,8 +117,8 @@ dialog::backdrop{background:#0005}
 <main id="batch" hidden>
   <div class="box">
     <div class="row" style="justify-content:space-between"><b>이행 대상 배치 (잡 스케줄러)</b>
-      <span><span id="btInfo" style="color:#5b6478;margin-right:8px"></span><label style="margin-right:8px"><input type="checkbox" id="btAuto" checked> 1분마다 자동 조회</label><button id="btNow" class="pri">조회</button></span></div>
-    <div id="btErr" style="color:#dc2626;margin-top:6px"></div>
+      <span><span id="btInfo" style="color:var(--ink-3);margin-right:8px"></span><label style="margin-right:8px"><input type="checkbox" id="btAuto" checked> 1분마다 자동 조회</label><button id="btNow" class="pri">조회</button></span></div>
+    <div id="btErr" style="color:var(--red);margin-top:6px"></div>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
       <input id="btQ" placeholder="작업ID · 작업명 · 서버 · 시나리오ID 검색" style="width:300px"><select id="btG"></select></div>
     <div id="btSum" class="sum"></div>
@@ -97,12 +139,12 @@ dialog::backdrop{background:#0005}
 <main id="admin" hidden>
   <div class="box">
     <h3 style="margin-top:0">1. 시나리오 등록 (엑셀 복사 → 붙여넣기)</h3>
-    <p style="color:#6b7488;margin:0 0 6px">엑셀 시나리오 시트에서 <b>Ctrl+A → Ctrl+C</b> 한 뒤 아래 칸에 <b>Ctrl+V</b> 하세요. 헤더(시나리오ID·Level 등) 행이 포함되면 제목 행이 같이 들어와도 됩니다.</p>
+    <p style="color:var(--ink-3);margin:0 0 6px">엑셀 시나리오 시트에서 <b>Ctrl+A → Ctrl+C</b> 한 뒤 아래 칸에 <b>Ctrl+V</b> 하세요. 헤더(시나리오ID·Level 등) 행이 포함되면 제목 행이 같이 들어와도 됩니다.</p>
     <textarea id="tsv" style="height:140px" placeholder="여기에 엑셀 내용을 붙여넣으세요"></textarea>
-    <details style="margin-top:6px"><summary style="color:#6b7488;cursor:pointer">DRM이 없는 파일은 직접 업로드</summary>
+    <details style="margin-top:6px"><summary style="color:var(--ink-3);cursor:pointer">DRM이 없는 파일은 직접 업로드</summary>
       <div class="row" style="margin-top:6px"><input type="file" id="file" accept=".xlsx,.xlsm"><select id="sheet"></select></div>
     </details>
-    <div id="preview" style="color:#6b7488;margin-top:10px">붙여넣으면 미리보기가 나옵니다.</div>
+    <div id="preview" style="color:var(--ink-3);margin-top:10px">붙여넣으면 미리보기가 나옵니다.</div>
     <div class="row" style="margin-top:8px"><button class="pri" id="save" disabled>시나리오 저장</button></div>
   </div>
   <div class="box">
@@ -110,19 +152,19 @@ dialog::backdrop{background:#0005}
     <textarea id="chat" style="height:180px" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
     <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
     <div id="unmatched"></div>
-    <div id="msgr" style="margin-top:10px;color:#6b7488"></div>
+    <div id="msgr" style="margin-top:10px;color:var(--ink-3)"></div>
   </div>
   <div class="box">
     <h3 style="margin-top:0">3. 작업 상태 수정</h3>
-    <p style="color:#6b7488;margin:0 0 6px">작업을 찾아 클릭하면 상태를 직접 바꾸거나 잘못 반영된 이력을 지울 수 있습니다.</p>
+    <p style="color:var(--ink-3);margin:0 0 6px">작업을 찾아 클릭하면 상태를 직접 바꾸거나 잘못 반영된 이력을 지울 수 있습니다.</p>
     <div class="row"><input id="edQ" placeholder="시나리오ID · 담당팀 · 보고자 · 작업 검색" style="width:320px">
       <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="issue">이슈</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
     <div id="edList" class="scroll" style="max-height:40vh;margin-top:8px"></div>
   </div>
   <div class="box">
     <h3 style="margin-top:0">4. 진행상황 초기화</h3>
-    <p style="color:#6b7488;margin:0 0 8px">반영된 진행 이력을 모두 지우고 모든 작업을 대기 상태로 되돌립니다. 시나리오는 그대로 유지됩니다.</p>
-    <div class="row"><button id="resetEv" style="color:#dc2626;border-color:#dc2626">진행상황 처음으로 되돌리기</button><button id="export">진행현황 CSV 내보내기</button></div>
+    <p style="color:var(--ink-3);margin:0 0 8px">반영된 진행 이력을 모두 지우고 모든 작업을 대기 상태로 되돌립니다. 시나리오는 그대로 유지됩니다.</p>
+    <div class="row"><button id="resetEv" style="color:var(--red);border-color:var(--red)">진행상황 처음으로 되돌리기</button><button id="export">진행현황 CSV 내보내기</button></div>
   </div>
 </main>
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="dlg.close()">닫기</button></div></dialog>
@@ -381,8 +423,8 @@ function render() {
     <tr><th>상태</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>시작</th><th>계획 종료</th><th>남은 시간</th></tr>
     ${R.map(d => { const left = d.end != null ? Math.round((d.end - now) / 6e4) : null; return `<tr data-k="${esc(d.key)}" style="cursor:pointer">
       <td>${tag(d)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.as)}</td><td>${hm(d.end)}</td>
-      <td style="color:${left < 0 ? '#dc2626' : ''}">${left == null ? '' : left < 0 ? -left + '분 초과' : left + '분'}</td></tr>` }).join('')}</table></div>`
-    : '<div style="color:#6b7488;margin-top:6px">진행 중인 작업이 없습니다.</div>');
+      <td style="color:${left < 0 ? 'var(--red)' : ''}">${left == null ? '' : left < 0 ? -left + '분 초과' : left + '분'}</td></tr>` }).join('')}</table></div>`
+    : '<div style="color:var(--ink-3);margin-top:6px">진행 중인 작업이 없습니다.</div>');
 }
 /* ---------- Level 1·2 계층 ---------- */
 const lvOf = d => +(String(d.level ?? '').match(/\d+/) || [0])[0];
@@ -442,17 +484,17 @@ function renderGantt(all, summary) {
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
   const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
   const bindSel = () => $('#gantt').querySelectorAll('.seg button').forEach(b => b.onclick = e => { e.stopPropagation(); gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
-  if (!ts.length) { $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행</b>${sel}</div><div style="color:#6b7488;margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
+  if (!ts.length) { $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행</b>${sel}</div><div style="color:var(--ink-3);margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
   const showNow = true; t0 = Math.min(t0, now); t1 = Math.max(t1, now); // 현재 시각은 항상 범위에 포함
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
   const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360].find(s => span / s <= 10) || 720;
   const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
-  const color = g => g.late && g.status !== 'issue' ? '#f59e0b' : { done: '#16a34a', run: '#2f6fed', issue: '#dc2626', wait: '#a0a8b8' }[g.status];
+  const color = g => g.late && g.status !== 'issue' ? 'var(--amber)' : { done: 'var(--green)', run: 'var(--blue)', issue: 'var(--red)', wait: 'var(--gray)' }[g.status];
   const ticks = []; for (let t = Math.ceil(t0 / (step * 6e4)) * step * 6e4; t <= t1; t += step * 6e4) ticks.push(t);
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
-  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:#5b6478;margin-left:8px">${summary}</span> ${sel}</b>
-    <div class="g-leg"><span><i style="background:#dfe3ea"></i>계획</span><span><i style="background:#16a34a"></i>완료</span><span><i style="background:#2f6fed"></i>진행</span><span><i style="background:#dc2626"></i>이슈</span><span><i style="background:#f59e0b"></i>지연</span>${showNow ? '<span><i style="background:#dc2626;width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
+  $('#gantt').innerHTML = `<div class="row" style="justify-content:space-between"><b>단계별 진행 (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
+    <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--red)"></i>이슈</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${hm(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk"><span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span></div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.kids ? `data-g="${esc(g.gid)}" style="cursor:pointer"` : g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
@@ -460,7 +502,7 @@ function renderGantt(all, summary) {
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
-      <div class="g-pct">${g.status === 'done' ? `<b style="color:#0e7a3a">완료</b>` : g.n ? `<b style="color:#1d2433">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
+      <div class="g-pct">${g.status === 'done' ? `<b style="color:var(--green)">완료</b>` : g.n ? `<b style="color:var(--ink)">${Math.round(g.done / g.n * 100)}%</b> ${g.done}/${g.n}` : ST[g.status]}</div></div>`).join('')}</div>`;
   bindSel();
   $('#gantt').onclick = e => {
     const r = e.target.closest('[data-g]'); if (r) { const g = all.find(x => x.gid === r.dataset.g); fold[g.gid] = !g.open; return render() }
@@ -485,7 +527,7 @@ function reportRows() {
 }
 const dur = (a, b) => a == null || b == null ? '' : (m => (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + pad(Math.abs(m) % 60))(Math.round((b - a) / 6e4));
 const gap = (plan, act) => plan == null || act == null ? null : Math.round((act - plan) / 6e4);
-const gapTd = m => `<td style="text-align:right;color:${m > 0 ? '#dc2626' : m < 0 ? '#0e7a3a' : ''}">${m == null ? '' : (m > 0 ? '+' : '') + m}</td>`;
+const gapTd = m => `<td style="text-align:right;color:${m > 0 ? 'var(--red)' : m < 0 ? 'var(--green)' : ''}">${m == null ? '' : (m > 0 ? '+' : '') + m}</td>`;
 function filteredReport(anyStatus) {
   const v = id => $(id).value.trim().toLowerCase(), has = (x, q) => !q || String(x ?? '').toLowerCase().includes(q);
   const q = v('#rpQ'), t = v('#rpT'), rp = v('#rpR'), c = v('#rpC'), L = $('#rpL').value, f = $('#rpF').value;
@@ -495,17 +537,17 @@ function filteredReport(anyStatus) {
 function renderReport() {
   if (!S.length) { $('#rpList').innerHTML = '시나리오가 없습니다.'; return }
   const B = filteredReport(true), f = $('#rpF').value, R = f ? B.filter(r => r.status === f) : B, c = st => B.filter(r => r.status === st).length;
-  const chip = (v, label, n, col) => `<button data-st="${v}" class="${f === v ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${n}</b></button>`;
-  $('#rpSum').innerHTML = chip('', '전체', B.length, '#1d2433') + chip('done', '완료', c('done'), '#0e7a3a') + chip('issue', '이슈', c('issue'), '#dc2626')
-    + chip('run', '진행', c('run'), '#2f6fed') + chip('wait', '대기', c('wait'), '#6b7488')
+  const chip = (v, label, n, col) => `<button data-st="${v}" class="${f === v ? 'on' : ''}"><i class="dot" style="background:${col}"></i>${label} <b>${n}</b></button>`;
+  $('#rpSum').innerHTML = chip('', '전체', B.length, 'var(--ink)') + chip('done', '완료', c('done'), 'var(--green)') + chip('issue', '이슈', c('issue'), 'var(--red)')
+    + chip('run', '진행', c('run'), 'var(--blue)') + chip('wait', '대기', c('wait'), 'var(--ink-3)')
     + `<span class="sum-x">지연 <b>${B.filter(r => r.late).length}</b> · 완료율 <b>${B.length ? Math.round(c('done') / B.length * 100) : 0}%</b></span>`;
   $('#rpList').innerHTML = `<table><tr><th>Level</th><th>시나리오ID / 단계</th><th>작업 내용</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 종료</th>
     <th>계획 소요</th><th>실제 소요</th><th>시작 차이(분)</th><th>종료 차이(분)</th><th>상태</th></tr>
-    ${R.map(r => `<tr data-k="${esc(r.key)}" style="cursor:pointer;${r.lv === 1 ? 'background:#eef2fb;font-weight:bold' : r.lv === 2 ? 'background:#f7f9fd;font-weight:bold' : ''}">
-      <td>${r.lv || ''}</td><td style="padding-left:${r.lv === 1 ? 6 : r.lv === 2 ? 16 : 28}px">${esc(r.id || r.task)}</td><td class="w">${r.id ? esc(r.task) : ''}${r.n ? ` <span style="color:#6b7488;font-weight:normal">(${r.done}/${r.n})</span>` : ''}</td>
+    ${R.map(r => `<tr data-k="${esc(r.key)}" style="cursor:pointer;${r.lv === 1 ? 'background:var(--lv1);font-weight:bold' : r.lv === 2 ? 'background:var(--lv2);font-weight:bold' : ''}">
+      <td>${r.lv || ''}</td><td style="padding-left:${r.lv === 1 ? 6 : r.lv === 2 ? 16 : 28}px">${esc(r.id || r.task)}</td><td class="w">${r.id ? esc(r.task) : ''}${r.n ? ` <span style="color:var(--ink-3);font-weight:normal">(${r.done}/${r.n})</span>` : ''}</td>
       <td>${esc(r.team)}</td><td>${esc(r.rep)}</td><td>${esc(r.chk)}</td><td>${mdhm(r.start)}</td><td>${mdhm(r.end)}</td><td>${mdhm(r.as)}</td><td>${mdhm(r.ae)}</td>
       <td>${dur(r.start, r.end)}</td><td>${dur(r.as, r.ae)}</td>${gapTd(gap(r.start, r.as))}${gapTd(gap(r.end, r.ae))}<td>${tag(r)}</td></tr>`).join('')}</table>
-    ${R.length ? '' : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 항목이 없습니다.</div>'}`;
+    ${R.length ? '' : '<div style="color:var(--ink-3);margin-top:6px">조건에 맞는 항목이 없습니다.</div>'}`;
 }
 $('#rpQ').oninput = $('#rpT').oninput = $('#rpR').oninput = $('#rpC').oninput = $('#rpL').onchange = $('#rpF').onchange = renderReport;
 $('#rpSum').onclick = e => { const b = e.target.closest('[data-st]'); if (b) { $('#rpF').value = b.dataset.st; renderReport() } };
@@ -536,9 +578,9 @@ function renderDefect() {
   $('#dfNow').hidden = !DF.enabled;
   $('#dfErr').textContent = DF.error ? `조회 실패 (${hms(DF.fetchedAt)}): ${DF.error} — 직전 목록을 표시합니다.` : '';
   if (!DF.enabled) {
-    $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488;line-height:1.7">ALM 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.defect.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
+    $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:var(--ink-3);line-height:1.7">ALM 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.defect.DefectSource</b> 구현 클래스를 추가하면 1분마다 조회해서 여기에 표시합니다.</div>'; return;
   }
-  if (!DF.fetchedAt) { $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:#6b7488">첫 조회 대기 중…</div>'; return }
+  if (!DF.fetchedAt) { $('#dfSum').innerHTML = ''; $('#dfList').innerHTML = '<div style="color:var(--ink-3)">첫 조회 대기 중…</div>'; return }
   const sels = ['#dfP', '#dfL', '#dfS'].map(id => $(id));
   for (const sel of sels) { const v = sel.value, vals = [...new Set(DF.items.map(d => d[sel.dataset.k]).filter(Boolean))].sort();
     sel.innerHTML = `<option value="">${sel.dataset.all}</option>` + vals.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('') }
@@ -547,11 +589,11 @@ function renderDefect() {
   const B = DF.items.filter(d => sels.every(sel => !sel.value || d[sel.dataset.k] === sel.value)
     && (!q || [d.id, d.title, d.screenChecker, d.fixer, d.screenNo, d.menu, d.bizLv2].join(' ').toLowerCase().includes(q)));
   const ORDER = ['결함등록', '결함조치', '재처리', '결함종료'], sts = [...new Set(ORDER.concat(B.map(d => d.status).filter(Boolean)))];
-  const modes = { all: ['전체', '#1d2433', () => true], open: ['미종료', '#dc2626', d => !d.closed], new: [`신규(${NEWMIN}분)`, '#f59e0b', d => !d.closed && isNew(d)], over: ['처리예정 초과', '#b45309', over] };
-  sts.forEach(st => modes['st:' + st] = [st, st.includes('종료') ? '#0e7a3a' : st === '재처리' ? '#7c3aed' : '#2f6fed', d => d.status === st]);
+  const modes = { all: ['전체', 'var(--ink)', () => true], open: ['미종료', 'var(--red)', d => !d.closed], new: [`신규(${NEWMIN}분)`, 'var(--amber)', d => !d.closed && isNew(d)], over: ['처리예정 초과', 'var(--amber)', over] };
+  sts.forEach(st => modes['st:' + st] = [st, st.includes('종료') ? 'var(--green)' : st === '재처리' ? 'var(--pink)' : 'var(--blue)', d => d.status === st]);
   if (!modes[dfMode]) dfMode = 'all';
   $('#dfSum').innerHTML = Object.entries(modes).map(([v, [label, col, f]], i) => (i === 4 ? '<span style="width:8px"></span>' : '')
-    + `<button data-m="${esc(v)}" class="${dfMode === v ? 'on' : ''}"><span style="color:${col}">${esc(label)}</span> <b>${B.filter(f).length}</b></button>`).join('');
+    + `<button data-m="${esc(v)}" class="${dfMode === v ? 'on' : ''}"><i class="dot" style="background:${col}"></i>${esc(label)} <b>${B.filter(f).length}</b></button>`).join('');
   const R = B.filter(modes[dfMode][2]).sort((a, b) => a.closed - b.closed || String(b.occurredAt || '').localeCompare(String(a.occurredAt || '')));
   const ds = t => { if (!t) return ''; const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm(d) + ':' + pad(d.getSeconds()) };
   // 결함 목록 화면 과 같은 순서. 값이 하나도 없는 열은 숨김
@@ -559,19 +601,19 @@ function renderDefect() {
     ['title', '결함제목'], ['checkTarget', '점검대상여부'], ['status', '결함상태'], ['screenChecker', '화면점검담당자'], ['occurredAt', '결함발생시점'], ['dueAt', '결함처리예정시점'],
     ['resolvedAt', '결함해결시점'], ['fixer', '결함조치담당자'], ['severity', '심각도'], ['type', '결함유형'], ['screenNo', '화면번호'], ['testRound', '테스트차수']]
     .filter(([k]) => k === 'id' || k === 'title' || DF.items.some(d => d[k]));
-  const cell = (d, k) => k === 'title' ? `<td class="w">${esc(d.title)}</td>` : k === 'dueAt' && over(d) ? `<td style="color:#dc2626;font-weight:bold">${ds(d.dueAt)} 초과</td>`
+  const cell = (d, k) => k === 'title' ? `<td class="w">${esc(d.title)}</td>` : k === 'dueAt' && over(d) ? `<td style="color:var(--red);font-weight:bold">${ds(d.dueAt)} 초과</td>`
     : `<td>${/At$/.test(k) ? ds(d[k]) : esc(d[k])}</td>`;
   $('#dfList').innerHTML = R.length ? `<table><tr><th></th>${COLS.map(([, h]) => `<th>${h}</th>`).join('')}<th>감지</th></tr>
-    ${R.map(d => `<tr style="${d.closed ? 'color:#8a93a6' : isNew(d) ? 'background:#fff7e6' : ''}"><td>${d.closed ? '<span class="tag done">종료</span>' : isNew(d) ? '<span class="tag late">신규</span>' : '<span class="tag issue">미종료</span>'}</td>
+    ${R.map(d => `<tr style="${d.closed ? 'color:var(--ink-4)' : isNew(d) ? 'background:var(--amber-bg)' : ''}"><td>${d.closed ? '<span class="tag done">종료</span>' : isNew(d) ? '<span class="tag late">신규</span>' : '<span class="tag issue">미종료</span>'}</td>
       ${COLS.map(([k]) => cell(d, k)).join('')}<td>${d.firstSeen ? hm(d.firstSeen) : ''}</td></tr>`).join('')}</table>`
-    : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 결함이 없습니다.</div>';
+    : '<div style="color:var(--ink-3);margin-top:6px">조건에 맞는 결함이 없습니다.</div>';
 }
 $('#dfQ').oninput = $('#dfP').onchange = $('#dfL').onchange = $('#dfS').onchange = renderDefect;
 $('#dfSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { dfMode = b.dataset.m; renderDefect() } };
 $('#dfNow').onclick = () => loadDefects(true).catch(e => alert(e.message));
 loadDefects().catch(() => {});
 // 잡 스케줄러 이행 대상 배치: 화면을 열 때 · 조회 버튼 · 1분 자동 조회 때 서버가 BatchSource 를 호출
-const BR = { WAIT: ['대기', '#6b7488', ''], RUNNING: ['실행중', '#2f6fed', 'run'], SUCCESS: ['정상', '#0e7a3a', 'done'], FAILED: ['실패', '#dc2626', 'issue'], UNKNOWN: ['기타', '#a0a8b8', ''] };
+const BR = { WAIT: ['대기', 'var(--ink-3)', ''], RUNNING: ['실행중', 'var(--blue)', 'run'], SUCCESS: ['정상', 'var(--green)', 'done'], FAILED: ['실패', 'var(--red)', 'issue'], UNKNOWN: ['기타', 'var(--gray)', ''] };
 function loadBatches(force) {
   if (btLoading) return; btLoading = true; renderBatch();
   return api('/api/batches' + (force ? '?refresh=true' : '')).then(r => { BT = r }).catch(e => { BT = { ...(BT || { items: [] }), enabled: true, error: e.message } })
@@ -583,15 +625,15 @@ function renderBatch() {
   if (!BT) { $('#btList').innerHTML = '조회 중…'; return }
   $('#btInfo').textContent = BT.enabled ? `${BT.source || ''} · 마지막 조회 ${hms(BT.fetchedAt)}` : '';
   $('#btErr').textContent = BT.error ? `조회 실패: ${BT.error} — 직전 목록을 표시합니다.` : '';
-  if (!BT.enabled) { $('#btSum').innerHTML = ''; $('#btList').innerHTML = '<div style="color:#6b7488;line-height:1.7">잡 스케줄러 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.batch.BatchSource</b> 구현 클래스를 추가하면 여기에 표시합니다.</div>'; return }
+  if (!BT.enabled) { $('#btSum').innerHTML = ''; $('#btList').innerHTML = '<div style="color:var(--ink-3);line-height:1.7">잡 스케줄러 연동이 설정되지 않았습니다.<br>서버에 <b>com.cutover.batch.BatchSource</b> 구현 클래스를 추가하면 여기에 표시합니다.</div>'; return }
   const g = $('#btG'), gv = g.value, groups = [...new Set(BT.items.map(b => b.group).filter(Boolean))].sort();
   g.innerHTML = '<option value="">전체 그룹</option>' + groups.map(x => `<option${x === gv ? ' selected' : ''}>${esc(x)}</option>`).join(''); g.hidden = !groups.length;
   const q = $('#btQ').value.trim().toLowerCase(), T = t => t ? new Date(t).getTime() : null, now = Date.now();
   const B = BT.items.filter(b => (!g.value || b.group === g.value) && (!q || [b.id, b.name, b.server, b.scenarioId, b.status, ...Object.values(b.extra || {})].join(' ').toLowerCase().includes(q)));
-  const modes = { all: ['전체', '#1d2433', () => true] }; for (const [k, [label, col]] of Object.entries(BR)) modes[k] = [label, col, b => b.result === k];
+  const modes = { all: ['전체', 'var(--ink)', () => true] }; for (const [k, [label, col]] of Object.entries(BR)) modes[k] = [label, col, b => b.result === k];
   if (!modes[btMode]) btMode = 'all';
   const n = k => B.filter(modes[k][2]).length, fin = n('SUCCESS') + n('FAILED');
-  $('#btSum').innerHTML = Object.entries(modes).filter(([k]) => k !== 'UNKNOWN' || n(k)).map(([k, [label, col]]) => `<button data-m="${k}" class="${btMode === k ? 'on' : ''}"><span style="color:${col}">${label}</span> <b>${n(k)}</b></button>`).join('')
+  $('#btSum').innerHTML = Object.entries(modes).filter(([k]) => k !== 'UNKNOWN' || n(k)).map(([k, [label, col]]) => `<button data-m="${k}" class="${btMode === k ? 'on' : ''}"><i class="dot" style="background:${col}"></i>${label} <b>${n(k)}</b></button>`).join('')
     + `<span class="sum-x">종료(정상+실패) <b>${fin}/${B.length}</b> · ${B.length ? Math.round(fin / B.length * 100) : 0}%</span>`;
   const ORD = { FAILED: 0, RUNNING: 1, WAIT: 2, UNKNOWN: 3, SUCCESS: 4 };
   const R = B.filter(modes[btMode][2]).sort((a, b) => ORD[a.result] - ORD[b.result] || (T(a.plannedAt) ?? T(a.startAt) ?? 0) - (T(b.plannedAt) ?? T(b.startAt) ?? 0));
@@ -601,11 +643,11 @@ function renderBatch() {
   const ds = t => t ? mdhm(T(t)) : '';
   $('#btList').innerHTML = R.length ? `<table><tr><th>결과</th><th>작업ID</th><th>작업명</th>${cols.includes('group') ? '<th>그룹</th>' : ''}<th>상태</th>${cols.includes('plannedAt') ? '<th>예정</th>' : ''}<th>시작</th><th>종료</th><th>소요</th>
     ${cols.includes('returnCode') ? '<th>RC</th>' : ''}${cols.includes('server') ? '<th>서버</th>' : ''}${cols.includes('scenarioId') ? '<th>시나리오ID</th>' : ''}${ex.map(k => `<th>${esc(k)}</th>`).join('')}${cols.includes('message') ? '<th>메시지</th>' : ''}</tr>
-    ${R.map(b => { const [label, , cls] = BR[b.result] || BR.UNKNOWN; return `<tr style="${b.result === 'FAILED' ? 'background:#fdecec' : ''}"><td><span class="tag ${cls}">${label}</span></td><td>${esc(b.id)}</td><td class="w">${esc(b.name)}</td>
+    ${R.map(b => { const [label, , cls] = BR[b.result] || BR.UNKNOWN; return `<tr style="${b.result === 'FAILED' ? 'background:var(--red-bg)' : ''}"><td><span class="tag ${cls}">${label}</span></td><td>${esc(b.id)}</td><td class="w">${esc(b.name)}</td>
       ${cols.includes('group') ? `<td>${esc(b.group)}</td>` : ''}<td>${esc(b.status)}</td>${cols.includes('plannedAt') ? `<td>${ds(b.plannedAt)}</td>` : ''}<td>${ds(b.startAt)}</td><td>${ds(b.endAt)}</td><td>${dur(b)}</td>
       ${cols.includes('returnCode') ? `<td>${esc(b.returnCode)}</td>` : ''}${cols.includes('server') ? `<td>${esc(b.server)}</td>` : ''}${cols.includes('scenarioId') ? `<td>${esc(b.scenarioId)}</td>` : ''}${ex.map(k => `<td>${esc(b.extra?.[k])}</td>`).join('')}
-      ${cols.includes('message') ? `<td class="w" style="color:#dc2626">${esc(b.message)}</td>` : ''}</tr>` }).join('')}</table>`
-    : '<div style="color:#6b7488;margin-top:6px">조건에 맞는 배치가 없습니다.</div>';
+      ${cols.includes('message') ? `<td class="w" style="color:var(--red)">${esc(b.message)}</td>` : ''}</tr>` }).join('')}</table>`
+    : '<div style="color:var(--ink-3);margin-top:6px">조건에 맞는 배치가 없습니다.</div>';
 }
 $('#btQ').oninput = $('#btG').onchange = renderBatch;
 $('#btSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { btMode = b.dataset.m; renderBatch() } };
@@ -616,14 +658,14 @@ function renderEdit() {
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
   $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th><th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
     ${L.slice(0, 200).map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td><td>${esc(d.level)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.start)}~${hm(d.end)}</td><td>${d.ev.length}</td></tr>`).join('')}</table>
-    ${L.length > 200 ? `<div style="color:#6b7488">${L.length}건 중 200건만 표시 — 검색으로 좁히세요.</div>` : ''}`;
+    ${L.length > 200 ? `<div style="color:var(--ink-3)">${L.length}건 중 200건만 표시 — 검색으로 좁히세요.</div>` : ''}`;
 }
 function openDetail(key, edit) {
   const d = derive().find(x => x.key === key); if (!d) return;
   $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id || d.task)} ${tag(d)}</h3>
-    <div>${esc(d.task)}</div><div class="m" style="color:#5b6478;margin:4px 0 10px">${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
+    <div>${esc(d.task)}</div><div class="m" style="color:var(--ink-3);margin:4px 0 10px">${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
     계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
-    ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}${d.status === 'done' ? ' <button data-undo="1" style="color:#dc2626;border-color:#dc2626">완료 취소</button>' : ''}</div>` : ''}
+    ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}${d.status === 'done' ? ' <button data-undo="1" style="color:var(--red);border-color:var(--red)">완료 취소</button>' : ''}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id || p.task)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
@@ -668,8 +710,8 @@ async function applyMessenger() {
 function renderMsgr() {
   if (!CH) return;
   if (!CH.enabled) return $('#msgr').innerHTML = '메신저 자동 반영: 연동 안 됨 (ChatSource 구현 클래스를 추가하면 자동으로 반영됩니다)';
-  $('#msgr').innerHTML = `<b style="color:#1d2433">메신저 자동 반영</b> · ${esc(CH.source)} · ${CH.pollMs / 1000}초마다 조회 · 마지막 조회 ${CH.fetchedAt ? hm(CH.fetchedAt) + ':' + String(new Date(CH.fetchedAt).getSeconds()).padStart(2, '0') : '대기 중'} · 수신 ${CH.lastSeq}건 · 반영 ${CH.appliedSeq}건`
-    + (CH.error ? `<br><b style="color:#dc2626">조회 오류: ${esc(CH.error)}</b>` : '')
+  $('#msgr').innerHTML = `<b style="color:var(--ink)">메신저 자동 반영</b> · ${esc(CH.source)} · ${CH.pollMs / 1000}초마다 조회 · 마지막 조회 ${CH.fetchedAt ? hm(CH.fetchedAt) + ':' + String(new Date(CH.fetchedAt).getSeconds()).padStart(2, '0') : '대기 중'} · 수신 ${CH.lastSeq}건 · 반영 ${CH.appliedSeq}건`
+    + (CH.error ? `<br><b style="color:var(--red)">조회 오류: ${esc(CH.error)}</b>` : '')
     + (CH.unmatched.length ? `<details style="margin-top:4px"><summary style="cursor:pointer">메신저 미처리 ${CH.unmatched.length}건</summary><pre style="white-space:pre-wrap;margin:4px 0">${CH.unmatched.slice().reverse().map(esc).join('\n')}</pre></details>` : '');
 }
 
@@ -681,7 +723,7 @@ $('#apply').onclick = async () => {
   $('#result').textContent = `반영 ${added}건 · 중복 ${ev.length - added}건 · 미처리 ${bad.length}건`;
   const D = derive(), keys = new Set(ev.filter(e => e.s !== 'wait').map(e => e.k));
   const warn = D.filter(d => keys.has(d.key) && d.viol).map(d => `⚠ 선행위반: ${d.id || d.task} (${d.team} ${d.rep}) 착수 시점에 선행 미완료 ${d.viol.length}건 — ${d.viol.slice(0, 3).map(p => p.id || p.task).join(', ')}${d.viol.length > 3 ? ' 외' : ''}`);
-  $('#unmatched').innerHTML = warn.map(w => `<b style="color:#dc2626">${esc(w)}</b>`).concat(bad.map(esc)).join('\n');
+  $('#unmatched').innerHTML = warn.map(w => `<b style="color:var(--red)">${esc(w)}</b>`).concat(bad.map(esc)).join('\n');
   if (added) $('#chat').value = '';
 };
 $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
@@ -692,11 +734,11 @@ function showDraft(rows, file, sheet) {
   try {
     draft = { list: buildScenario(rows), file, sheet };
     const L = draft.list, c = n => L.filter(s => lvOf(s) === n).length, noTime = L.filter(s => s.start == null).length, wn = L.filter(s => s.warn).length;
-    $('#preview').innerHTML = `<b>${L.length}건</b> · Level 1 ${c(1)} · Level 2 ${c(2)} · 작업 ${c(0)}${noTime ? ` · <span style="color:#dc2626">계획시각 없음 ${noTime}건</span>` : ''}${wn ? ` · <span style="color:#dc2626">일정 확인 필요 ${wn}건</span>` : ''}
+    $('#preview').innerHTML = `<b>${L.length}건</b> · Level 1 ${c(1)} · Level 2 ${c(2)} · 작업 ${c(0)}${noTime ? ` · <span style="color:var(--red)">계획시각 없음 ${noTime}건</span>` : ''}${wn ? ` · <span style="color:var(--red)">일정 확인 필요 ${wn}건</span>` : ''}
       <div class="scroll" style="max-height:40vh;margin-top:6px"><table><tr><th>Level</th><th>시나리오ID</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>작업 내용</th><th>계획 시작</th><th>계획 종료</th><th>선행</th></tr>
-      ${L.map(s => `<tr style="${lvOf(s) ? 'font-weight:bold;background:#f6f8fb;' : ''}${s.start == null || s.warn ? 'color:#dc2626' : ''}" title="${esc(s.warn)}"><td>${esc(s.level)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}${s.warn ? ' ⚠' : ''}</td><td class="w" style="min-width:120px">${esc(s.pre)}</td></tr>`).join('')}</table></div>`;
+      ${L.map(s => `<tr style="${lvOf(s) ? 'font-weight:bold;background:var(--lv1);' : ''}${s.start == null || s.warn ? 'color:var(--red)' : ''}" title="${esc(s.warn)}"><td>${esc(s.level)}</td><td>${esc(s.id)}</td><td>${esc(s.team)}</td><td>${esc(s.rep)}</td><td>${esc(s.chk)}</td><td class="w">${esc(s.task)}</td><td>${mdhm(s.start)}</td><td>${mdhm(s.end)}${s.warn ? ' ⚠' : ''}</td><td class="w" style="min-width:120px">${esc(s.pre)}</td></tr>`).join('')}</table></div>`;
     $('#save').disabled = false;
-  } catch (e) { draft = null; $('#save').disabled = true; $('#preview').innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>` }
+  } catch (e) { draft = null; $('#save').disabled = true; $('#preview').innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>` }
 }
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -706,7 +748,7 @@ $('#file').onchange = async e => {
     // 시나리오ID 헤더가 있는 첫 시트를 자동 선택
     for (let i = 0; i < book.length; i++) { const r = await book[i].rows(); if (r.slice(0, 40).some(x => x.some(c => /시나리오\s*id/i.test(c)))) { $('#sheet').value = i; break } }
     $('#sheet').onchange();
-  } catch (err) { $('#preview').innerHTML = `<span style="color:#dc2626">${esc(err.message)}</span>` }
+  } catch (err) { $('#preview').innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>` }
 };
 $('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
 $('#tsv').oninput = () => $('#tsv').value.trim() ? showDraft(readTsv($('#tsv').value), '엑셀 붙여넣기', '') : ($('#preview').textContent = '붙여넣으면 미리보기가 나옵니다.', $('#save').disabled = true);
@@ -733,7 +775,7 @@ setInterval(() => api('/api/ver').then(async r => { if (r.dver !== DVER) loadDef
 setInterval(() => { if (!$('#dlg').open) render() }, 30000);
 addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();
-refresh().catch(() => { $('#gantt').innerHTML = '<b style="color:#dc2626">서버에 연결할 수 없습니다.</b> 서버(cutover-control-center jar)를 실행한 뒤 http://서버주소:8080 으로 접속하세요.' });
+refresh().catch(() => { $('#gantt').innerHTML = '<b style="color:var(--red)">서버에 연결할 수 없습니다.</b> 서버(cutover-control-center jar)를 실행한 뒤 http://서버주소:8080 으로 접속하세요.' });
 </script>
 </body>
 </html>
