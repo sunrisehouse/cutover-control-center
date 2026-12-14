@@ -108,7 +108,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 </head>
 <body>
 <header>
-  <b>이행 시나리오 상황판</b><select id="schSel" title="일정" hidden></select><span id="meta"></span>
+  <b>이행 시나리오 상황판</b><select id="schSel" title="시나리오" hidden></select><span id="meta"></span>
   <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#batch" id="navBatch">배치</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
@@ -177,7 +177,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
      <section>
       <p class="hint" id="w2sum"></p>
       <div class="row"><label>시나리오 이름 <input id="schName" list="schList" placeholder="예) 본이행" style="width:220px"></label><datalist id="schList"></datalist></div>
-      <p class="hint" style="margin-top:6px">같은 이름이면 그 일정을 교체하고, 새 이름이면 일정이 추가됩니다. 아래 등록된 시나리오 이름을 골라도 됩니다.</p>
+      <p class="hint" style="margin-top:6px">같은 이름이면 그 시나리오를 교체하고, 새 이름이면 시나리오가 추가됩니다. 아래 등록된 시나리오 이름을 골라도 됩니다.</p>
       <div class="wnav"><button data-go="1">← 이전</button><button class="pri" id="save" disabled>시나리오 저장</button></div>
      </section>
     </div></div>
@@ -233,7 +233,7 @@ const schRange = x => { const t = x.scenario.flatMap(s => [s.start, s.end]).filt
 const multi = () => !VIEW && SCH.length > 1; // 여러 일정을 한 화면에 볼 때 '일정' 열 표시
 function renderSch() {
   const sel = $('#schSel'); sel.hidden = SCH.length < 2;
-  sel.innerHTML = `<option value="">전체 일정 (${SCH.length})</option>` + SCH.map(x => `<option ${x.name === VIEW ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  sel.innerHTML = `<option value="">전체 시나리오 (${SCH.length})</option>` + SCH.map(x => `<option ${x.name === VIEW ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   sel.value = VIEW;
   $('#schList').innerHTML = SCH.map(x => `<option value="${esc(x.name)}">`).join('');
   if (!$('#schName').value && VIEW) $('#schName').value = VIEW;
@@ -509,7 +509,7 @@ function deriveOne(list) {
 function render() {
   const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect', '#batch': 'batch' }[location.hash] || 'board', admin = page === 'admin';
   for (const p of ['board', 'report', 'defect', 'batch', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
-  $('#meta').textContent = !SCH.length ? '시나리오 없음 → 관리자에서 업로드' : multi() ? `${SCH.length}개 일정 · ${S.length}건`
+  $('#meta').textContent = !SCH.length ? '시나리오 없음 → 관리자에서 업로드' : multi() ? `${SCH.length}개 시나리오 · ${S.length}건`
     : `${[META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}`;
   if (admin) return renderEdit();
   if (page === 'report') return renderReport();
@@ -524,7 +524,7 @@ function render() {
   const R = T.filter(d => d.status === 'run' || d.status === 'issue').sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
   $('#running').innerHTML = `<b>진행 중 작업 (${R.length})</b>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
-    <tr><th>상태</th>${multi() ? '<th>일정</th>' : ''}<th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>시작</th><th>계획 종료</th><th>남은 시간</th></tr>
+    <tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>시작</th><th>계획 종료</th><th>남은 시간</th></tr>
     ${R.map(d => { const left = d.end != null ? Math.round((d.end - now) / 6e4) : null; return `<tr data-k="${esc(d.key)}" style="cursor:pointer">
       <td>${tag(d)}</td>${sc(d)}<td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.end)}</td>
       <td style="color:${left < 0 ? 'var(--red)' : ''}">${left == null ? '' : left < 0 ? -left + '분 초과' : left + '분'}</td></tr>` }).join('')}</table></div>`
@@ -649,7 +649,7 @@ function renderReport() {
     + chip('run', '진행', c('run'), 'var(--blue)') + chip('wait', '대기', c('wait'), 'var(--ink-3)')
     + `<span class="sum-x">지연 <b>${B.filter(r => r.late).length}</b> · 완료율 <b>${B.length ? Math.round(c('done') / B.length * 100) : 0}%</b></span>`;
   const sc = r => multi() ? `<td>${esc(r.sch)}</td>` : '';
-  $('#rpList').innerHTML = `<table><tr>${multi() ? '<th>일정</th>' : ''}<th>Level</th><th>시나리오ID / 단계</th><th>작업 내용</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 종료</th>
+  $('#rpList').innerHTML = `<table><tr>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID / 단계</th><th>작업 내용</th><th>담당팀</th><th>보고자</th><th>확인자</th><th>계획 시작</th><th>계획 종료</th><th>실제 시작</th><th>실제 종료</th>
     <th>계획 소요</th><th>실제 소요</th><th>시작 차이(분)</th><th>종료 차이(분)</th><th>상태</th></tr>
     ${R.map(r => `<tr data-k="${esc(r.key)}" style="cursor:pointer;${r.lv === 1 ? 'background:var(--lv1);font-weight:bold' : r.lv === 2 ? 'background:var(--lv2);font-weight:bold' : ''}">
       ${sc(r)}<td>${r.lv || ''}</td><td style="padding-left:${r.lv === 1 ? 6 : r.lv === 2 ? 16 : 28}px">${esc(r.id || r.task)}</td><td class="w">${r.id ? esc(r.task) : ''}${r.n ? ` <span style="color:var(--ink-3);font-weight:normal">(${r.done}/${r.n})</span>` : ''}</td>
@@ -662,7 +662,7 @@ $('#rpSum').onclick = e => { const b = e.target.closest('[data-st]'); if (b) { $
 $('#rpList').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (tr) openDetail(tr.dataset.k) };
 $('#rpCsv').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const csv = [['일정', 'Level', '시나리오ID', '작업내용', '담당팀', '보고자', '확인자', '계획시작', '계획종료', '실제시작', '실제종료', '계획소요', '실제소요', '시작차이(분)', '종료차이(분)', '상태']]
+  const csv = [['시나리오', 'Level', '시나리오ID', '작업내용', '담당팀', '보고자', '확인자', '계획시작', '계획종료', '실제시작', '실제종료', '계획소요', '실제소요', '시작차이(분)', '종료차이(분)', '상태']]
     .concat(filteredReport().map(r => [r.sch, r.lv || '', r.id, r.task, r.team, r.rep, r.chk, mdhm(r.start), mdhm(r.end), mdhm(r.as), mdhm(r.ae), dur(r.start, r.end), dur(r.as, r.ae), gap(r.start, r.as), gap(r.end, r.ae), ST[r.status]]))
     .map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
@@ -764,14 +764,14 @@ setInterval(() => { if (location.hash === '#batch' && $('#btAuto').checked) load
 function renderEdit() {
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
-  $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th>${multi() ? '<th>일정</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
+  $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
     ${L.slice(0, 200).map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td>${multi() ? `<td>${esc(d.sch)}</td>` : ''}<td>${esc(d.level)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.start)}~${hm(d.end)}</td><td>${d.ev.length}</td></tr>`).join('')}</table>
     ${L.length > 200 ? `<div style="color:var(--ink-3)">${L.length}건 중 200건만 표시 — 검색으로 좁히세요.</div>` : ''}`;
 }
 function openDetail(key, edit) {
   const d = derive(true).find(x => x.key === key); if (!d) return;
   $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id || d.task)} ${tag(d)}</h3>
-    <div>${esc(d.task)}</div><div class="m" style="color:var(--ink-3);margin:4px 0 10px">${SCH.length > 1 ? '일정 ' + esc(d.sch) + ' · ' : ''}${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
+    <div>${esc(d.task)}</div><div class="m" style="color:var(--ink-3);margin:4px 0 10px">${SCH.length > 1 ? '시나리오 ' + esc(d.sch) + ' · ' : ''}${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
     계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
     ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}${d.status === 'done' ? ' <button data-undo="1" style="color:var(--red);border-color:var(--red)">완료 취소</button>' : ''}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
@@ -905,13 +905,13 @@ $('#save').onclick = async () => {
   const old = SCH.find(x => x.name === name), oldKeys = new Set((old?.scenario || []).map(s => s.key));
   const newBy = new Map(list.map(s => [baseKey(s.key), s.key])), mine = E.filter(e => oldKeys.has(e.k));
   const move = mine.filter(e => newBy.has(baseKey(e.k)) && newBy.get(baseKey(e.k)) !== e.k), orphan = mine.filter(e => !newBy.has(baseKey(e.k)));
-  if (old && !confirm(`'${name}' 일정을 교체합니다.${orphan.length ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan.length}건은 삭제됩니다.` : ''}`)) return;
+  if (old && !confirm(`'${name}' 시나리오를 교체합니다.${orphan.length ? `\n새 시나리오와 맞지 않는 진행 이력 ${orphan.length}건은 삭제됩니다.` : ''}`)) return;
   if (move.length) await sendEvents(move.map(e => ({ ...e, k: newBy.get(baseKey(e.k)) })));
   if (move.length || orphan.length) await delEvents(move.concat(orphan).map(e => e.id));
   const meta = { file: draft.file, sheet: draft.sheet, at: Date.now() };
   const next = SCH.filter(x => x.name !== name).map(x => ({ name: x.name, scenario: x.scenario, meta: x.meta })).concat([{ name, scenario: list, meta }]);
   await sendScenario({ schedules: next });
-  alert(`'${name}' 일정 ${list.length}건 저장되었습니다.`);
+  alert(`'${name}' 시나리오 ${list.length}건 저장되었습니다.`);
   draft = null; $('#tsv').value = ''; $('#file').value = ''; $('#sheet').hidden = true; $('#schName').value = '';
   $('#save').disabled = $('#w0next').disabled = $('#w1next').disabled = true; $('#w0msg').textContent = '시나리오를 넣으면 다음 단계로 넘어갑니다.';
   $('#preview').textContent = '먼저 1단계에서 시나리오를 넣으세요.'; wizGo(0);
@@ -919,7 +919,7 @@ $('#save').onclick = async () => {
 $('#schInfo').onclick = async e => {
   const n = e.target.closest('[data-delsch]')?.dataset.delsch; if (n == null) return;
   const keys = new Set(SCH.find(x => x.name === n).scenario.map(s => s.key)), ev = E.filter(x => keys.has(x.k));
-  if (!confirm(`'${n}' 일정과 진행 이력 ${ev.length}건을 삭제합니다. 계속할까요?`)) return;
+  if (!confirm(`'${n}' 시나리오와 진행 이력 ${ev.length}건을 삭제합니다. 계속할까요?`)) return;
   if (ev.length) await delEvents(ev.map(x => x.id));
   await sendScenario({ schedules: SCH.filter(x => x.name !== n).map(x => ({ name: x.name, scenario: x.scenario, meta: x.meta })) });
 };
@@ -927,12 +927,12 @@ $('#schSel').onchange = () => { VIEW = $('#schSel').value; localStorage.setItem(
 // 일정을 골라 보고 있으면 그 일정의 이력만, '전체 일정'이면 모두
 $('#resetEv').onclick = async () => {
   const keys = new Set(S.map(s => s.key)), ev = VIEW ? E.filter(e => keys.has(e.k)) : E;
-  if (!confirm(`${VIEW ? `'${VIEW}' 일정의 ` : '모든 일정의 '}진행 이력 ${ev.length}건을 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) return;
+  if (!confirm(`${VIEW ? `'${VIEW}' 시나리오의 ` : '모든 시나리오의 '}진행 이력 ${ev.length}건을 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) return;
   if (VIEW) await delEvents(ev.map(e => e.id)); else setState(await api('/api/events/reset', {}));
 };
 $('#export').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const csv = [['일정', '상태', '지연', '시나리오ID', '담당팀', '보고자', '확인자', '작업내용', '계획시작', '계획종료', '실제시작', '실제완료', '지연(분)']]
+  const csv = [['시나리오', '상태', '지연', '시나리오ID', '담당팀', '보고자', '확인자', '작업내용', '계획시작', '계획종료', '실제시작', '실제완료', '지연(분)']]
     .concat(derive().map(d => [d.sch, ST[d.status], d.late ? 'Y' : '', d.id, d.team, d.rep, d.chk, d.task, mdhm(d.start), mdhm(d.end), mdhm(d.as), mdhm(d.ad), d.delay]))
     .map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
