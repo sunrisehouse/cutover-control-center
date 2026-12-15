@@ -22,3 +22,13 @@ datasource:
 # spring:
 #   datasource:
 #     url: jdbc:h2:file:D:/cutover/data/cutover
+
+# 진행 보고 채널 (Mattermost) — 설정하면 그 채널을 chat.poll-ms(기본 10초)마다 읽어 자동 반영
+# mattermost:
+#   url: https://mattermost.example.com     # 개발망 Mattermost 주소
+#   token: (개인 액세스 토큰 또는 봇 토큰)     # 그 채널을 읽을 수 있는 계정
+#   team: myteam                            # 채널 주소 .../myteam/channels/cutover-report 의 앞부분
+#   channel: cutover-report                 #               〃                       의 뒷부분
+#   # channel-id: abc123...                 # team/channel 대신 채널 ID 를 직접 줘도 됨
+#   use-post-time: false                    # false: 메시지 안 시각(업무망 보고 시각) 사용. true: Mattermost 에 올린 시각
+#   lookback-hours: 24                      # 서버 시작 시 몇 시간 전 글부터 읽을지

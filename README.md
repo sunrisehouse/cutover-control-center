@@ -292,6 +292,23 @@ public class TrackerDefectSource implements DefectSource {
 
 ### 메신저 연결
 
+**Mattermost 채널 (구현 포함):** 업무망 메신저의 보고를 복사해 개발망 Mattermost 채널 하나에 올리면, 서버가 그 채널을 주기적으로 읽어 반영합니다. `db.yml`에 아래를 넣으면 켜집니다 (`db.yml.example` 참고).
+
+```yaml
+mattermost:
+  url: https://mattermost.example.com
+  token: (개인 액세스 토큰 또는 봇 토큰)
+  team: myteam            # 채널 주소 .../myteam/channels/cutover-report
+  channel: cutover-report
+```
+
+- 글 하나에 여러 보고를 한꺼번에 붙여넣어도 됩니다. 붙여넣기와 같은 규칙으로 읽고, 같은 보고가 다시 올라와도 중복은 건너뜁니다.
+- 보고 시각은 메시지 안의 시각(예: 오전 10:31)을 씁니다. Mattermost에 올린 시각을 쓰려면 `use-post-time: true`.
+- 지난번 이후 바뀐 글만 묻고(`since`), 삭제된 글·시스템 메시지는 무시합니다. 주기는 `chat.poll-ms`(기본 10초).
+- 반영은 열려 있는 화면(아무 화면)이 처리하므로, 상황판을 하나는 띄워 두세요. 조회 오류는 관리자 ② 아래에 표시됩니다.
+
+**다른 메신저:** `ChatSource`를 직접 구현합니다.
+
 ```java
 @Component
 public class MessengerChatSource implements ChatSource {

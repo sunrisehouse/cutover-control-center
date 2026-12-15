@@ -115,7 +115,8 @@ public class ChatMonitor {
             loadResetAt();
             for (ChatMessage m : sorted) {
                 if (!seen.add(m.key())) continue;
-                if (resetAt != null && m.sentAt != null && m.sentAt.isBefore(resetAt)) continue;
+                LocalDateTime t = m.sentAt != null ? m.sentAt : m.postedAt;
+                if (resetAt != null && t != null && t.isBefore(resetAt)) continue;
                 items.addLast(new Item(++seq, m));
                 if (items.size() > KEEP) items.removeFirst();
             }

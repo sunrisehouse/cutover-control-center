@@ -14,6 +14,8 @@ public class ChatMessage {
     public String text;
     /** When the message was sent. Used as the actual start/finish time. If null, the time in the text is used. */
     public LocalDateTime sentAt;
+    /** When the message reached the messenger (optional). Used only to skip messages from before a progress reset when sentAt is empty. */
+    public LocalDateTime postedAt;
 
     public ChatMessage() {
     }
