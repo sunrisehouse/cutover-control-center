@@ -783,7 +783,7 @@ function openDetail(key, edit) {
   $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id || d.task)} ${tag(d)}</h3>
     <div>${esc(d.task)}</div><div class="m" style="color:var(--ink-3);margin:4px 0 10px">${SCH.length > 1 ? '시나리오 ' + esc(d.sch) + ' · ' : ''}${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
     계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
-    ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}${d.status === 'done' ? ' <button data-undo="1" style="color:var(--red);border-color:var(--red)">완료 취소</button>' : ''}</div>` : ''}
+    ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id || p.task)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
@@ -792,13 +792,7 @@ function openDetail(key, edit) {
     const b = ev.target.closest('button'); if (!b || !edit) return;
     if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
     else if (b.dataset.del) await delEvents([+b.dataset.del]);
-    else if (b.dataset.undo) {
-      // 끝에 쌓인 '완료' 이력만 지워서 완료 직전 상태(진행·이슈·대기)로 되돌림
-      const tail = []; for (let i = d.ev.length - 1; i >= 0 && d.ev[i].s === 'done'; i--) tail.push(d.ev[i]);
-      const back = d.ev[d.ev.length - 1 - tail.length]?.s || 'wait';
-      if (!confirm(`완료 이력 ${tail.length}건을 지우고 '${ST[back]}' 상태로 되돌립니다. 계속할까요?`)) return;
-      await delEvents(tail.map(e => e.id));
-    } else return;
+    else return;
     openDetail(key, true);
   };
   if (!$('#dlg').open) $('#dlg').showModal();
