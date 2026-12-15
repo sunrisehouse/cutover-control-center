@@ -189,8 +189,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
   <div class="box">
     <h3 style="margin-top:0">2. 진행상황 반영 (채팅 붙여넣기)</h3>
     <textarea id="chat" style="height:180px" placeholder="채팅방 메시지를 복사해서 붙여넣으세요. 예) (◁진척보고) OO부(OO팀) 홍길동 입니다.【SMain-MIG10-T01-2】【데이터 재이행 필요 여부 확인】작업 완료 하였습니다.  오후 5:08"></textarea>
-    <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span>
-      <span style="margin-left:auto;color:var(--ink-3)">파일에서 읽기</span><select id="srvChat" title="서버 import 폴더의 파일"></select><button id="srvChatLoad">불러오기</button><input type="file" id="chatFile" accept=".txt,.tsv,.csv"></div>
+    <div class="row" style="margin-top:6px"><button class="pri" id="apply">반영</button><span id="result"></span></div>
     <div id="unmatched"></div>
     <div id="msgr" style="margin-top:10px;color:var(--ink-3)"></div>
   </div>
@@ -923,12 +922,9 @@ async function loadSrvList() {
   const opt = f => `<option value="${esc(f.name)}">${esc(f.name)} (${Math.max(1, Math.round(f.size / 1024))}KB · ${mdhm(f.modified)})</option>`;
   const none = '<option value="">(파일 없음)</option>';
   $('#srvFile').innerHTML = r.files.map(opt).join('') || none;
-  $('#srvChat').innerHTML = r.files.filter(f => /\.(txt|tsv|csv)$/i.test(f.name)).map(opt).join('') || none;
   $('#srvDir').innerHTML = '서버 폴더 <b>' + esc(r.dir) + '</b> 에 파일을 넣으면 아래 목록에 나옵니다. 보안 프로그램에 막히지 않습니다.';
 }
 $('#srvLoad').onclick = async () => { const n = $('#srvFile').value; if (!n) return loadSrvList(); loadScenarioFile(n, await srvGet(n)).catch(fileErr) };
-$('#srvChatLoad').onclick = async () => { const n = $('#srvChat').value; if (!n) return loadSrvList(); $('#chat').value = decodeText(await srvGet(n)) };
-$('#chatFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#chat').value = decodeText(await f.arrayBuffer()) };
 $('#sheet').onchange = async () => { const s = book[$('#sheet').value]; showDraft(await s.rows(), book.file, s.name) };
 $('#tsv').oninput = () => $('#tsv').value.trim() ? showDraft(readTsv($('#tsv').value), '엑셀 붙여넣기', '') : (draft = null, $('#preview').textContent = '먼저 1단계에서 시나리오를 넣으세요.', $('#save').disabled = $('#w0next').disabled = $('#w1next').disabled = true, $('#w0msg').textContent = '시나리오를 넣으면 다음 단계로 넘어갑니다.', wizGo(0));
 // 일정에 저장: 이력 키 앞에 일정 이름을 붙여 일정끼리 겹치지 않게 함. 같은 일정을 교체하면 맞는 작업의 이력은 새 키로 옮김
