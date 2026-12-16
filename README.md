@@ -430,11 +430,13 @@ git 을 쓸 수 있으면:
           git merge outside
 ```
 
-받은 뒤(또는 zip 을 푼 뒤) `cutover` 폴더를 회사 프로젝트로 복사합니다. `db.yml` 과 빌드 결과물은 지우지 않습니다.
+받은 뒤(또는 zip 을 푼 뒤) `cutover` 폴더를 회사 프로젝트로 복사합니다. `db.yml`, 데이터, 빌드 결과물, 이클립스 설정 파일(`.project` 등)은 지우지 않습니다.
 
 ```
-robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF db.yml /XD build
+robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF db.yml .project .classpath gradle.properties /XD build bin data import .settings .gradle
 ```
+
+`springBootVersion` 처럼 회사에서만 쓰는 값은 `cutover` 폴더가 아니라 회사 프로젝트 **루트**의 `gradle.properties` 에 둡니다.
 
 ---
 
