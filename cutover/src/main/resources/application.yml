@@ -1,5 +1,7 @@
 server:
   port: 8080
+  servlet:
+    context-path: /cutover   # 접속 주소 http://서버:8080/cutover/
 
 spring:
   config:

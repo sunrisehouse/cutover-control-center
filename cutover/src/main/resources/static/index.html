@@ -245,8 +245,8 @@ function renderSch() {
   $('#schInfo').innerHTML = SCH.length ? `<table><tr><th>시나리오</th><th>버전</th><th>건수</th><th>계획</th><th>출처</th><th>저장</th><th></th></tr>${SCH.map(x => { const [a, b] = schRange(x); return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.meta.ver || '')}</td><td>${x.scenario.length}</td><td>${isFinite(a) ? mdhm(a) + ' ~ ' + mdhm(b) : ''}</td><td>${esc([x.meta.file, x.meta.sheet].filter(Boolean).join(' · '))}</td><td>${mdhm(x.meta.at)}</td><td><button data-delsch="${esc(x.name)}">삭제</button></td></tr>` }).join('')}</table>` : '';
 }
 // 이력 삭제도 요청이 커지지 않게 나눠서
-const delEvents = async ids => { let st = null; for (let i = 0; i < ids.length; i += 400) st = await api('/api/events/delete', ids.slice(i, i + 400)); return st ? setState(st) : null };
-const refresh = () => api('/api/state').then(setState);
+const delEvents = async ids => { let st = null; for (let i = 0; i < ids.length; i += 400) st = await api('api/events/delete', ids.slice(i, i + 400)); return st ? setState(st) : null };
+const refresh = () => api('api/state').then(setState);
 // PC 보안 프로그램(DLP)이 큰 요청 본문을 '첨부파일 전송'으로 차단하므로 요청 하나를 CHUNK 바이트(UTF-8) 이하로 나눠 보냄.
 // 그래도 차단되면 주소에 ?chunk=2000 처럼 붙여 더 작게 (예: http://서버:8080/?chunk=2000#admin)
 const CHUNK = Math.max(500, +new URLSearchParams(location.search).get('chunk') || 4000);
@@ -256,21 +256,21 @@ const strBytes = str => { let n = 0; for (const ch of str) n += jsonBytes(ch); r
 const sendEvents = async list => {
   const all = list.map(e => ({ k: e.k, s: e.s, t: Math.round(e.t), txt: e.txt, src: e.src }));
   let st = null, added = 0, batch = [], size = 0;
-  const flush = async () => { if (!batch.length) return; st = await api('/api/events', batch); added += st.added || 0; batch = []; size = 0 };
+  const flush = async () => { if (!batch.length) return; st = await api('api/events', batch); added += st.added || 0; batch = []; size = 0 };
   for (const e of all) { const n = strBytes(JSON.stringify(e)); if (batch.length && size + n > CHUNK) await flush(); batch.push(e); size += n }
   await flush();
-  if (!st) st = await api('/api/state');
+  if (!st) st = await api('api/state');
   st.added = added; return setState(st);
 };
 const sendScenario = async body => {
   const json = JSON.stringify(body);
-  if (strBytes(json) <= CHUNK) return api('/api/scenario', body).then(setState);
+  if (strBytes(json) <= CHUNK) return api('api/scenario', body).then(setState);
   const room = CHUNK - 100, pieces = []; let cur = '', size = 0; // 100 = 조각 머리(id, i, n) 몫
   for (const ch of json) { const b = jsonBytes(ch); if (size + b > room) { pieces.push(cur); cur = ''; size = 0 } cur += ch; size += b }
   if (cur) pieces.push(cur);
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n = pieces.length;
   let r;
-  for (let i = 0; i < n; i++) r = await api('/api/scenario/part', { id, i, n, data: pieces[i] });
+  for (let i = 0; i < n; i++) r = await api('api/scenario/part', { id, i, n, data: pieces[i] });
   return setState(r.state);
 };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -687,7 +687,7 @@ $('#rpCsv').onclick = () => {
 const NEWMIN = 30; // 감지 후 30분 동안 '신규' 표시
 const isNew = d => d.firstSeen > 0 && Date.now() - d.firstSeen < NEWMIN * 6e4;
 function loadDefects(force) {
-  return api(force ? '/api/defects/refresh' : '/api/defects', force ? {} : undefined).then(d => { DF = d; DVER = d.ver; navDefect(); if (location.hash === '#defect') renderDefect() });
+  return api(force ? 'api/defects/refresh' : 'api/defects', force ? {} : undefined).then(d => { DF = d; DVER = d.ver; navDefect(); if (location.hash === '#defect') renderDefect() });
 }
 function navDefect() {
   const open = DF?.enabled ? DF.items.filter(d => !d.closed).length : 0, fresh = DF?.enabled ? DF.items.filter(d => !d.closed && isNew(d)).length : 0;
@@ -739,7 +739,7 @@ loadDefects().catch(() => {});
 const BR = { WAIT: ['대기', 'var(--ink-3)', ''], RUNNING: ['실행중', 'var(--blue)', 'run'], SUCCESS: ['정상', 'var(--green)', 'done'], FAILED: ['실패', 'var(--red)', 'issue'], UNKNOWN: ['기타', 'var(--gray)', ''] };
 function loadBatches(force) {
   if (btLoading) return; btLoading = true; renderBatch();
-  return api('/api/batches' + (force ? '?refresh=true' : '')).then(r => { BT = r }).catch(e => { BT = { ...(BT || { items: [] }), enabled: true, error: e.message } })
+  return api('api/batches' + (force ? '?refresh=true' : '')).then(r => { BT = r }).catch(e => { BT = { ...(BT || { items: [] }), enabled: true, error: e.message } })
     .finally(() => { btLoading = false; if (location.hash === '#batch') renderBatch() });
 }
 function renderBatch() {
@@ -810,7 +810,7 @@ async function applyMessenger() {
   if (chBusy || !ALL.length) return;
   chBusy = true;
   try {
-    CH = await api('/api/chat');
+    CH = await api('api/chat');
     if (!CH.items.length) return renderMsgr();
     const ev = [], bad = [];
     for (const m of CH.items) {
@@ -819,8 +819,8 @@ async function applyMessenger() {
       r.bad.forEach(b => bad.push(`[${isNaN(at) ? '' : hm(at) + ' '}${m.sender || ''}] ${b}`));
     }
     if (ev.length) await sendEvents(ev);
-    await api('/api/chat/applied', { upTo: CH.items.at(-1).seq, bad });
-    CH = await api('/api/chat?after=' + CH.lastSeq);
+    await api('api/chat/applied', { upTo: CH.items.at(-1).seq, bad });
+    CH = await api('api/chat?after=' + CH.lastSeq);
     renderMsgr();
   } finally { chBusy = false }
 }
@@ -899,7 +899,7 @@ async function loadScenarioFile(name, buf) {
 }
 const fileErr = err => $('#preview').innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
 $('#file').onchange = async e => { const f = e.target.files[0]; if (f) loadScenarioFile(f.name, await f.arrayBuffer()).catch(fileErr) };
-const srvGet = async name => { const r = await fetch('/api/files/raw?name=' + encodeURIComponent(name)); if (!r.ok) throw Error('파일을 읽지 못했습니다: ' + name); return r.arrayBuffer() };
+const srvGet = async name => { const r = await fetch('api/files/raw?name=' + encodeURIComponent(name)); if (!r.ok) throw Error('파일을 읽지 못했습니다: ' + name); return r.arrayBuffer() };
 // 관리자 화면: 탭 하나씩 (마지막 탭 기억)
 function adminTab(n) {
   document.querySelectorAll('#atabs button').forEach((b, i) => b.className = i === n ? 'on' : '');
@@ -930,7 +930,7 @@ document.querySelectorAll('#srcTabs button').forEach(b => b.onclick = () => {
 });
 document.querySelector(`#srcTabs button[data-t="${localStorage.getItem('srcTab') || 'paste'}"]`)?.click();
 async function loadSrvList() {
-  const r = await api('/api/files').catch(() => null); if (!r) return;
+  const r = await api('api/files').catch(() => null); if (!r) return;
   const opt = f => `<option value="${esc(f.name)}">${esc(f.name)} (${Math.max(1, Math.round(f.size / 1024))}KB · ${mdhm(f.modified)})</option>`;
   const none = '<option value="">(파일 없음)</option>';
   $('#srvFile').innerHTML = r.files.map(opt).join('') || none;
@@ -972,7 +972,7 @@ $('#schSel').onchange = () => { VIEW = $('#schSel').value; localStorage.setItem(
 $('#resetEv').onclick = async () => {
   const keys = new Set(S.map(s => s.key)), ev = VIEW ? E.filter(e => keys.has(e.k)) : E;
   if (!confirm(`${VIEW ? `'${VIEW}' 시나리오의 ` : '모든 시나리오의 '}진행 이력 ${ev.length}건을 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) return;
-  if (VIEW) await delEvents(ev.map(e => e.id)); else setState(await api('/api/events/reset', {}));
+  if (VIEW) await delEvents(ev.map(e => e.id)); else setState(await api('api/events/reset', {}));
 };
 $('#export').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
@@ -985,7 +985,7 @@ $('#export').onclick = () => {
 addEventListener('hashchange', () => { if (location.hash === '#admin') loadSrvList(); render() });
 loadSrvList();
 // 다른 사람이 반영한 내용을 5초마다 확인
-setInterval(() => api('/api/ver').then(async r => { if (r.dver !== DVER) loadDefects(); if (r.ver !== VER) await refresh(); if (r.cver > r.capplied) await applyMessenger(); else if (location.hash === '#admin') api('/api/chat?after=' + r.cver).then(c => { CH = c; renderMsgr() }) }).catch(() => {}), 5000);
+setInterval(() => api('api/ver').then(async r => { if (r.dver !== DVER) loadDefects(); if (r.ver !== VER) await refresh(); if (r.cver > r.capplied) await applyMessenger(); else if (location.hash === '#admin') api('api/chat?after=' + r.cver).then(c => { CH = c; renderMsgr() }) }).catch(() => {}), 5000);
 setInterval(() => { if (!$('#dlg').open) render() }, 30000);
 addEventListener('unhandledrejection', e => alert(e.reason?.message || e.reason));
 render();

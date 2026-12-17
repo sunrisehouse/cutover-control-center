@@ -38,7 +38,7 @@ cd cutover-control-center
 ./gradlew :cutover:bootRun --args='--defect.sample=true --batch.sample=true'
 ```
 
-1. 브라우저에서 `http://localhost:8080/#admin` 을 엽니다.
+1. 브라우저에서 `http://localhost:8080/cutover/#admin` 을 엽니다.
 2. ① 칸에 엑셀 시나리오를 붙여넣고 [시나리오 저장].
 3. ② 칸에 메신저 진행 보고를 붙여넣고 [반영].
 4. 상단 **상황판** 메뉴에서 결과를 봅니다. (`sample=true` 로 결함·배치 화면은 가짜 데이터가 나옵니다)
@@ -138,7 +138,7 @@ cutover-control-center/            루트 (모듈 묶음)
 java -jar cutover/build/libs/cutover-1.0.0.jar
 ```
 
-브라우저에서 `http://서버주소:8080` 으로 접속합니다. 다른 PC에서 접속하려면 서버 방화벽에서 8080 포트를 열어야 합니다.
+브라우저에서 `http://서버주소:8080/cutover/` 으로 접속합니다. 다른 PC에서 접속하려면 서버 방화벽에서 8080 포트를 열어야 합니다.
 
 - 포트 변경: `--server.port=9090`
 - 데이터: 실행 폴더의 `data/cutover.mv.db` (H2 파일). 이 파일만 복사하면 백업입니다.
@@ -165,6 +165,7 @@ java -jar cutover/build/libs/cutover-1.0.0.jar
 | 항목 | 기본값 | 설명 |
 |---|---|---|
 | `server.port` | 8080 | |
+| `server.servlet.context-path` | /cutover | 접속 경로. 바꾸면 주소도 `http://서버:8080/<경로>/` 로 바뀜 |
 | `spring.datasource.url` | `jdbc:h2:file:./data/cutover` | 이 서비스 DB |
 | `datasource.alm.*`, `datasource.scheduler.*` | H2 메모리 (임시값) | ALM · 잡 스케줄러 DB |
 | `chat.poll-ms` | 10000 | 메신저 조회 주기(ms) |
@@ -466,7 +467,7 @@ robocopy cutover-control-center\cutover D:\회사프로젝트\cutover /MIR /XF d
 
 | 증상 | 확인할 것 |
 |---|---|
-| "서버에 연결할 수 없습니다" | `index.html` 을 파일로 직접 열었는지 — 서버 주소(`http://서버:8080`)로 접속해야 합니다 |
+| "서버에 연결할 수 없습니다" | `index.html` 을 파일로 직접 열었는지 — 서버 주소(`http://서버:8080/cutover/`)로 접속해야 합니다 |
 | 다른 PC 에서 접속 안 됨 | 서버 PC 방화벽에서 8080 포트 허용 |
 | 빌드 시 라이브러리를 못 받음 | `NEXUS_URL` 설정(사용자 gradle.properties), Gradle 본체 다운로드 주소 |
 | `Could not find ... spring-boot-gradle-plugin:3.5.13` | 사내 Nexus 에 그 버전이 없습니다. 같은 프로젝트의 다른 Spring Boot 모듈이 쓰는 버전(Nexus 에 있는 버전)을 루트 `gradle.properties` 에 `springBootVersion=3.x.x` 로 적습니다 (2.7.x ~ 3.x 동작). `cutover/build.gradle` 은 고치지 않아도 됩니다 |
