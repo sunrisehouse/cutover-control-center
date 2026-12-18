@@ -11,3 +11,18 @@ CREATE TABLE IF NOT EXISTS events (
     src VARCHAR(20),
     UNIQUE (k, s, t)
 );
+-- 전문(Tmax) 화면: 레이아웃, 호출 이력
+CREATE TABLE IF NOT EXISTS tp_layout (
+    name VARCHAR(200) PRIMARY KEY,
+    def  CLOB,
+    at   BIGINT
+);
+CREATE TABLE IF NOT EXISTS tp_log (
+    id      BIGINT AUTO_INCREMENT PRIMARY KEY,
+    at      BIGINT,
+    service VARCHAR(100),
+    req     CLOB,
+    res     CLOB,
+    ms      BIGINT,
+    err     VARCHAR(2000)
+);

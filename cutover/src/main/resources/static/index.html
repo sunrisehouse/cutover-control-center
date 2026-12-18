@@ -107,12 +107,17 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 .ev{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:12px}.ev>span:not(.tag){flex:1}.ev .tag{flex:none}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:10px;border:2px solid var(--s1)}::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.mono{font-family:ui-monospace,'D2Coding',Consolas,monospace;font-size:12.5px;width:100%;box-sizing:border-box}
+.tpPre{font-family:ui-monospace,'D2Coding',Consolas,monospace;font-size:12.5px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;margin:6px 0 0;white-space:pre;overflow:auto;line-height:1.7}
+.tpPre .f0{background:#e8efff}.tpPre .f1{background:#fff3d6}.tpPre .over{background:#fde2e2;color:var(--red)}.tpPre .rl{color:var(--ink-3)}
+#tpFields input{width:100%;box-sizing:border-box;font-family:ui-monospace,'D2Coding',Consolas,monospace}
+#tpFields td.bad{color:var(--red);font-weight:600}
 </style>
 </head>
 <body>
 <header>
   <b>이행 시나리오 상황판</b><select id="schSel" title="시나리오" hidden></select><span id="meta"></span>
-  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#batch" id="navBatch">배치</a><a href="#admin" id="navAdmin">관리자</a></nav>
+  <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#batch" id="navBatch">배치</a><a href="#tp" id="navTp">전문</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
 <main id="board">
@@ -140,6 +145,35 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
       <input id="btQ" placeholder="작업ID · 작업명 · 서버 · 시나리오ID 검색" style="width:300px"><select id="btG"></select></div>
     <div id="btSum" class="sum"></div>
     <div class="scroll" id="btList"></div></div>
+</main>
+
+<main id="tp" hidden>
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><b>전문 조립 · 호출 (Tmax)</b><span id="tpInfo" style="color:var(--ink-3)"></span></div>
+    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">
+      <label>요청 레이아웃 <select id="tpReqL"></select></label>
+      <label>서비스명 <input id="tpSvc" style="width:160px" placeholder="예) SVC0001"></label>
+      <button class="pri" id="tpCall">호출</button>
+      <button id="tpDef">기본값으로</button>
+      <button id="tpSplitBtn">전문 붙여넣어 분해</button></div>
+    <div id="tpSplitBox" hidden style="margin-top:8px"><textarea id="tpSplit" rows="2" class="mono" placeholder="기존 전문을 붙여넣으면 요청 레이아웃대로 잘라 값 칸에 채웁니다"></textarea>
+      <div class="row" style="margin-top:4px"><button id="tpSplitGo">분해</button></div></div>
+    <div class="scroll" id="tpFields" style="margin-top:10px;max-height:44vh"></div>
+    <div style="margin-top:10px"><b>조립된 전문</b> <span id="tpLen" style="color:var(--ink-3)"></span> <button id="tpCopy" style="margin-left:6px">복사</button></div>
+    <pre class="tpPre" id="tpPreview"></pre>
+  </div>
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><b>응답</b><label>응답 레이아웃 <select id="tpResL"></select></label></div>
+    <div id="tpRes" style="margin-top:8px;color:var(--ink-3)">아직 호출하지 않았습니다.</div>
+  </div>
+  <div class="box">
+    <details id="tpLayBox"><summary><b>레이아웃 관리</b> <span style="color:var(--ink-3)">— 정의서에서 항목명 · 길이 · 타입 · 기본값 열을 복사해 붙여넣기</span></summary>
+      <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><label>이름 <input id="tpLayName" style="width:220px" placeholder="예) ASIS 요청" list="tpLayNames"></label><datalist id="tpLayNames"></datalist>
+        <button class="pri" id="tpLaySave">저장</button><button id="tpLayDel">삭제</button><span id="tpLayMsg" style="color:var(--ink-3)"></span></div>
+      <textarea id="tpLayDef" rows="8" class="mono" style="margin-top:8px" placeholder="항목명[탭]길이[탭]타입(문자 / 숫자 · N · 9)[탭]기본값&#10;예)&#10;전문길이	8	숫자	&#10;거래코드	10	문자	TEST0001&#10;처리결과	3	숫자	0"></textarea>
+      <div id="tpLayPrev" style="margin-top:6px;color:var(--ink-3)"></div></details>
+  </div>
+  <div class="box"><b>최근 호출</b><div class="scroll" id="tpLogs" style="margin-top:8px;max-height:36vh"></div></div>
 </main>
 
 <main id="report" hidden>
@@ -512,11 +546,12 @@ function deriveOne(list) {
 }
 /* ---------- 렌더 ---------- */
 function render() {
-  const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect', '#batch': 'batch' }[location.hash] || 'board', admin = page === 'admin';
-  for (const p of ['board', 'report', 'defect', 'batch', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
+  const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect', '#batch': 'batch', '#tp': 'tp' }[location.hash] || 'board', admin = page === 'admin';
+  for (const p of ['board', 'report', 'defect', 'batch', 'tp', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
   $('#meta').textContent = !SCH.length ? '시나리오 없음 → 관리자에서 업로드' : multi() ? `${SCH.length}개 시나리오 · ${S.length}건`
     : `${[META.ver, META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}`;
   if (admin) return renderEdit();
+  if (page === 'tp') return tpOpen();
   if (page === 'report') return renderReport();
   if (page === 'defect') return renderDefect();
   if (page === 'batch') { if (!BT) loadBatches(); return renderBatch() }
@@ -981,6 +1016,148 @@ $('#export').onclick = () => {
     .map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
   a.download = '이행진행현황_' + mdhm(Date.now()).replace(/\D/g, '') + '.csv'; a.click();
+};
+/* ---------- 전문 (Tmax 고정 길이) ---------- */
+// 바이트 수는 MS949 기준: 영문·숫자·기호 1, 그 밖(한글 등) 2
+const tpB = ch => ch.codePointAt(0) < 0x80 ? 1 : 2;
+const tpLen = str => { let n = 0; for (const ch of str) n += tpB(ch); return n };
+const tpCut = (str, n) => { let out = '', b = 0; for (const ch of str) { const k = tpB(ch); if (b + k > n) break; out += ch; b += k } return [out, b] };
+const tpNum = t => /^(n|9|num|숫자|number|정수)/i.test(String(t || '').trim());
+// 정의서 붙여넣기: 항목명 · 길이 · 타입 · 기본값 (길이가 숫자가 아닌 줄은 머리글로 보고 건너뜀)
+function tpParse(def) {
+  return String(def || '').split(/\r?\n/).map(l => l.split('\t')).filter(c => c.length >= 2 && /^\s*\d+\s*$/.test(c[1]))
+    .map(c => ({ name: c[0].trim(), len: +c[1], num: tpNum(c[2]), type: (c[2] || '').trim(), def: c[3] ?? '' }));
+}
+// 값 하나를 길이에 맞춤: 문자는 왼쪽 정렬+공백, 숫자는 오른쪽 정렬+0. 넘치면 잘라내고 over=true
+function tpFit(v, f) {
+  const [cut, b] = tpCut(v, f.len), over = tpLen(v) > f.len, rest = f.len - b;
+  return { text: f.num ? '0'.repeat(rest) + cut : cut + ' '.repeat(rest), over };
+}
+let TPL = [], TPS = null, TPV = {}, tpLogs = [], tpLast = null;
+const tpLay = name => tpParse(TPL.find(x => x.name === name)?.def);
+const tpKey = () => 'tpv:' + $('#tpReqL').value;
+function tpOpen() {
+  if (!TPS) {
+    api('api/tp/status').then(r => { TPS = r; $('#tpInfo').textContent = r.enabled ? `연동: ${r.client} · ${r.charset}` : `Tmax 연동 안 됨 (TpClient 구현 필요) · ${r.charset}` });
+    api('api/tp/layouts').then(tpSetLayouts);
+    tpLoadLogs();
+    $('#tpSvc').value = localStorage.getItem('tpSvc') || '';
+  }
+}
+function tpSetLayouts(list) {
+  TPL = list.map(x => ({ name: x.name ?? x.NAME, def: x.def ?? x.DEF }));
+  const opt = (sel, keep, none) => { const v = keep ?? sel.value; sel.innerHTML = (none ? `<option value="">${none}</option>` : '') + TPL.map(x => `<option>${esc(x.name)}</option>`).join(''); if (TPL.some(x => x.name === v) || (none && v === '')) sel.value = v };
+  opt($('#tpReqL'), localStorage.getItem('tpReqL'));
+  opt($('#tpResL'), localStorage.getItem('tpResL') ?? '', '없음 (원문만)');
+  $('#tpLayNames').innerHTML = TPL.map(x => `<option value="${esc(x.name)}">`).join('');
+  tpLoadVals(); tpFields(); tpShowRes();
+}
+function tpLoadVals() { try { TPV = JSON.parse(localStorage.getItem(tpKey()) || '{}') } catch { TPV = {} } }
+const tpSaveVals = () => localStorage.setItem(tpKey(), JSON.stringify(TPV));
+const tpVal = (f, i) => TPV[i] ?? f.def;
+function tpFields() {
+  const L = tpLay($('#tpReqL').value);
+  if (!L.length) { $('#tpFields').innerHTML = '<div style="padding:10px;color:var(--ink-3)">아래 \'레이아웃 관리\'에서 요청 레이아웃을 먼저 저장하세요.</div>'; $('#tpPreview').textContent = ''; $('#tpLen').textContent = ''; return }
+  let pos = 0;
+  $('#tpFields').innerHTML = `<table><tr><th>#</th><th>항목명</th><th>위치</th><th>길이</th><th>타입</th><th style="width:45%">값</th><th>byte</th></tr>${L.map((f, i) => {
+    const v = tpVal(f, i), n = tpLen(v), row = `<tr><td>${i + 1}</td><td>${esc(f.name)}</td><td>${pos + 1}</td><td>${f.len}</td><td>${f.num ? '숫자' : '문자'}</td>
+      <td><input data-i="${i}" value="${esc(v)}"></td><td class="${n > f.len ? 'bad' : ''}" id="tpb${i}">${n}/${f.len}</td></tr>`; pos += f.len; return row }).join('')}</table>`;
+  tpPreview();
+}
+function tpBuild() {
+  const L = tpLay($('#tpReqL').value);
+  return L.map((f, i) => ({ f, ...tpFit(tpVal(f, i), f) }));
+}
+// 미리보기: 항목마다 색을 번갈아 칠하고(마우스를 올리면 항목명), 위에 10byte 마다 눈금
+function tpRuler(n) { let a = '', b = ''; for (let i = 1; i <= n; i++) { a += i % 10 === 0 ? String(i / 10 % 10) : ' '; b += String(i % 10) } return `<span class="rl">${a}\n${b}</span>\n` }
+function tpPreview() {
+  const P = tpBuild(), msg = P.map(p => p.text).join(''), total = tpLen(msg);
+  $('#tpPreview').innerHTML = tpRuler(total) + P.map((p, i) => `<span class="${p.over ? 'over' : 'f' + (i % 2)}" title="${esc(p.f.name)} (${p.f.len})">${esc(p.text)}</span>`).join('');
+  const over = P.filter(p => p.over).length;
+  $('#tpLen').innerHTML = `총 <b>${total}</b> byte · ${P.length}개 항목` + (over ? ` · <span style="color:var(--red)">길이 초과 ${over}개 (잘려서 들어감)</span>` : '');
+  return msg;
+}
+$('#tpFields').addEventListener('input', e => {
+  const i = e.target.dataset.i; if (i == null) return;
+  const f = tpLay($('#tpReqL').value)[i]; TPV[i] = e.target.value; tpSaveVals();
+  const n = tpLen(e.target.value), c = $('#tpb' + i); c.textContent = n + '/' + f.len; c.className = n > f.len ? 'bad' : '';
+  tpPreview();
+});
+$('#tpReqL').onchange = () => { localStorage.setItem('tpReqL', $('#tpReqL').value); tpLoadVals(); tpFields() };
+$('#tpResL').onchange = () => { localStorage.setItem('tpResL', $('#tpResL').value); tpShowRes() };
+$('#tpDef').onclick = () => { if (!confirm('입력한 값을 지우고 레이아웃의 기본값으로 되돌릴까요?')) return; TPV = {}; tpSaveVals(); tpFields() };
+$('#tpCopy').onclick = () => { const t = tpBuild().map(p => p.text).join(''); navigator.clipboard?.writeText(t).then(() => { $('#tpCopy').textContent = '복사됨'; setTimeout(() => $('#tpCopy').textContent = '복사', 1200) }) };
+$('#tpSplitBtn').onclick = () => { $('#tpSplitBox').hidden = !$('#tpSplitBox').hidden };
+// 전문을 레이아웃대로 잘라 나눔 (응답 보기와 '분해'에서 같이 씀). 숫자는 그대로, 문자는 뒤 공백만 제거
+function tpSplit(msg, L) {
+  let rest = msg; const out = [];
+  for (const f of L) { const [part] = tpCut(rest, f.len); rest = rest.slice(part.length); out.push({ f, raw: part, v: f.num ? part : part.replace(/ +$/, '') }) }
+  return { out, rest };
+}
+$('#tpSplitGo').onclick = () => {
+  const L = tpLay($('#tpReqL').value), msg = $('#tpSplit').value.replace(/\r?\n$/, '');
+  if (!L.length || !msg) return;
+  const { out, rest } = tpSplit(msg, L);
+  TPV = {}; out.forEach((x, i) => TPV[i] = x.v); tpSaveVals(); tpFields();
+  if (rest) alert(`레이아웃보다 ${tpLen(rest)} byte 길어서 뒤 부분은 버렸습니다.`);
+};
+$('#tpCall').onclick = async () => {
+  const svc = $('#tpSvc').value.trim(); if (!svc) return alert('서비스명을 입력하세요');
+  localStorage.setItem('tpSvc', svc);
+  const data = tpPreview();
+  $('#tpCall').disabled = true; $('#tpRes').innerHTML = '호출 중…';
+  try { tpLast = await api('api/tp/call', { service: svc, data }) } catch (e) { tpLast = { error: e.message } }
+  $('#tpCall').disabled = false; tpShowRes(); tpLoadLogs();
+};
+function tpShowRes() {
+  const r = tpLast; if (!r) return;
+  const head = `<div>${esc(r.service || '')} · 요청 ${r.reqLen ?? ''} byte${r.ms != null ? ' · ' + r.ms + 'ms' : ''}${r.resLen != null ? ' · 응답 ' + r.resLen + ' byte' : ''}</div>`;
+  if (r.error) { $('#tpRes').innerHTML = head + `<div style="color:var(--red);margin-top:6px">${esc(r.error)}</div>`; return }
+  const L = tpLay($('#tpResL').value);
+  let tbl = '';
+  if (L.length) {
+    const { out, rest } = tpSplit(r.res, L); let pos = 0;
+    tbl = `<div class="scroll" style="margin-top:8px;max-height:40vh"><table><tr><th>#</th><th>항목명</th><th>위치</th><th>길이</th><th>값</th></tr>${out.map((x, i) => { const row = `<tr><td>${i + 1}</td><td>${esc(x.f.name)}</td><td>${pos + 1}</td><td>${x.f.len}</td><td class="mono" style="white-space:pre">${esc(x.v)}</td></tr>`; pos += x.f.len; return row }).join('')}
+      ${rest ? `<tr><td></td><td style="color:var(--ink-3)">(나머지)</td><td>${pos + 1}</td><td>${tpLen(rest)}</td><td class="mono" style="white-space:pre">${esc(rest)}</td></tr>` : ''}</table></div>`;
+  }
+  $('#tpRes').innerHTML = head + `<pre class="tpPre">${tpRuler(tpLen(r.res))}${esc(r.res)}</pre>` + tbl;
+}
+async function tpLoadLogs() {
+  tpLogs = (await api('api/tp/logs')).map(x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k.toLowerCase(), v])));
+  $('#tpLogs').innerHTML = tpLogs.length ? `<table><tr><th>시각</th><th>서비스</th><th>요청</th><th>응답</th><th>소요</th><th>결과</th><th></th></tr>${tpLogs.map((x, i) => `<tr>
+    <td>${mdhm(x.at)}</td><td>${esc(x.service)}</td><td>${tpLen(x.req || '')} byte</td><td>${x.res != null ? tpLen(x.res) + ' byte' : ''}</td><td>${x.ms}ms</td>
+    <td>${x.err ? `<span style="color:var(--red)">${esc(x.err).slice(0, 60)}</span>` : '정상'}</td><td><button data-tplog="${i}">불러오기</button></td></tr>`).join('')}</table>` : '<div style="color:var(--ink-3)">없음</div>';
+}
+$('#tpLogs').addEventListener('click', e => {
+  const x = tpLogs[e.target.dataset.tplog]; if (!x) return;
+  $('#tpSvc').value = x.service; $('#tpSplit').value = x.req || ''; $('#tpSplitGo').onclick();
+  tpLast = { service: x.service, reqLen: tpLen(x.req || ''), ms: x.ms, res: x.res, resLen: x.res != null ? tpLen(x.res) : null, error: x.err }; tpShowRes();
+  scrollTo({ top: 0, behavior: 'smooth' });
+});
+// 레이아웃 관리
+const tpLayPrev = () => { const L = tpParse($('#tpLayDef').value); $('#tpLayPrev').textContent = L.length ? `${L.length}개 항목 · 총 ${L.reduce((a, f) => a + f.len, 0)} byte (숫자 ${L.filter(f => f.num).length}개)` : '읽은 항목이 없습니다 — 두 번째 열이 길이(숫자)여야 합니다' };
+$('#tpLayDef').oninput = tpLayPrev;
+$('#tpLayName').onchange = () => { const x = TPL.find(x => x.name === $('#tpLayName').value.trim()); if (x) { $('#tpLayDef').value = x.def || ''; tpLayPrev() } };
+$('#tpLaySave').onclick = async () => {
+  const name = $('#tpLayName').value.trim(), def = $('#tpLayDef').value;
+  if (!name) return alert('레이아웃 이름을 입력하세요');
+  if (!tpParse(def).length) return alert('읽은 항목이 없습니다. 항목명 · 길이 · 타입 · 기본값 열을 붙여넣으세요');
+  const json = JSON.stringify({ name, def }); let list;
+  if (strBytes(json) <= CHUNK) list = await api('api/tp/layouts', { name, def });
+  else {
+    const room = CHUNK - 100, pieces = []; let cur = '', size = 0;
+    for (const ch of json) { const b = jsonBytes(ch); if (size + b > room) { pieces.push(cur); cur = ''; size = 0 } cur += ch; size += b }
+    if (cur) pieces.push(cur);
+    const id = Date.now().toString(36), n = pieces.length;
+    for (let i = 0; i < n; i++) { const r = await api('api/tp/layouts/part', { id, i, n, data: pieces[i] }); if (r.done) list = r.layouts }
+  }
+  if (!$('#tpReqL').value || !TPL.length) localStorage.setItem('tpReqL', name);
+  tpSetLayouts(list); $('#tpLayMsg').textContent = `'${name}' 저장됨`;
+};
+$('#tpLayDel').onclick = async () => {
+  const name = $('#tpLayName').value.trim(); if (!TPL.some(x => x.name === name)) return;
+  if (!confirm(`레이아웃 '${name}' 을(를) 삭제할까요?`)) return;
+  tpSetLayouts(await api('api/tp/layouts/delete', { name })); $('#tpLayMsg').textContent = `'${name}' 삭제됨`;
 };
 addEventListener('hashchange', () => { if (location.hash === '#admin') loadSrvList(); render() });
 loadSrvList();

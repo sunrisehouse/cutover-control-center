@@ -45,6 +45,12 @@ chat:
   poll-ms: 10000
   # sample-file: chat-sample.txt   # 실제 API 없이 시험: 한 줄에 "HH:mm|보낸사람|메시지"
 
+tp:
+  # 전문 화면. com.tptool.TpClient 를 구현하면 [호출] 이 동작 (예시는 TpClient javadoc · README)
+  charset: MS949          # 전문 인코딩 (한글 2byte)
+  timeout-ms: 30000
+  sample: false           # true: 받은 전문을 그대로 돌려주는 시험용
+
 cutover:
   # 시나리오·채팅 파일을 두는 서버 폴더. 관리자 화면의 '서버 폴더에서 불러오기' 목록에 나옴 (xlsx·xlsm·txt·tsv·csv)
   import-dir: ./import
