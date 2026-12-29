@@ -572,18 +572,28 @@ function render() {
   if (page === 'batch') { if (!BT) loadBatches(); return renderBatch() }
   if (!S.length) { $('#gantt').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; $('#running').innerHTML = ''; return }
   const groups = bySch(), D = groups.flatMap(([, x]) => x), now = Date.now();
-  const pct = L => { const t = L.filter(d => !lvOf(d)), n = t.filter(d => d.status === 'done').length; return `작업 ${t.length ? Math.round(n / t.length * 100) : 0}% (${n}/${t.length})` };
+  // Level 1·2 행도 시작·종료 보고를 받는 작업이라 같이 셈 (같은 Level·ID·담당팀의 시작/종료 표시 행은 하나로)
+  // 같은 단계의 행들은 상태를 합침: 하나라도 완료면 완료, 시작 보고가 있으면 진행
+  const uniq = L => { const m = new Map(), out = []; for (const d of L) {
+    if (!lvOf(d)) { out.push(d); continue }
+    const k = d.sch + '|' + lvOf(d) + '|' + (d.id || d.task).toLowerCase() + '|' + d.team, g = m.get(k);
+    if (!g) { const c = { ...d }; m.set(k, c); out.push(c); continue }
+    g.end = Math.max(g.end ?? -Infinity, d.end ?? -Infinity); if (!isFinite(g.end)) g.end = null;
+    if (d.as != null && (g.as == null || d.as < g.as)) g.as = d.as;
+    if (d.status === 'done') { g.status = 'done'; g.ad = Math.max(g.ad ?? 0, d.ad) } else if (d.status === 'run' && g.status === 'wait') g.status = 'run';
+    g.late = g.status !== 'done' && ((g.end != null && Date.now() > g.end) || (g.status === 'wait' && g.start != null && Date.now() > g.start));
+  } return out };
+  const pct = L => { const t = uniq(L), n = t.filter(d => d.status === 'done').length; return `작업 ${t.length ? Math.round(n / t.length * 100) : 0}% (${n}/${t.length})` };
   // 그래프는 하나. 전체 시나리오면 시나리오가 맨 위 줄(눌러서 Level 1·2 펼침), 하나를 고르면 그 시나리오의 Level 1·2
   $('#gantt').innerHTML = '<div class="box" id="gantt0"></div>';
   const tree = groups.length > 1 ? groups.flatMap(([name, L]) => {
-    const sg = node([{ key: '', id: '', task: name, status: 'wait', ev: [] }], L.filter(d => !lvOf(d)), 0);
+    const sg = node([{ key: '', id: '', task: name, status: 'wait', ev: [] }], uniq(L), 0);
     Object.assign(sg, { gid: 'sch|' + name, key: '', id: '', task: name, sch: true, ver: SCH.find(x => x.name === name)?.meta.ver });
     return [sg, ...buildTree(L).map(g => ({ ...g, gid: name + '|' + g.gid, depth: g.depth + 1, schName: name }))];
   }) : buildTree(D);
   renderGantt($('#gantt0'), tree, pct(D), '');
-  // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수). Level 1·2 행도 같은 작업으로 포함
-  // (같은 Level·ID·담당팀의 시작/종료 표시 행은 한 줄로)
-  const seen = new Set(), W = D.filter(d => { if (!lvOf(d)) return true; const k = d.sch + '|' + lvOf(d) + '|' + (d.id || d.task).toLowerCase() + '|' + d.team; return !seen.has(k) && seen.add(k) });
+  // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수). Level 1·2 행 포함
+  const W = uniq(D);
   const rep = W.filter(d => d.status === 'run');
   const plan = W.filter(d => d.status === 'wait' && d.start != null && d.start <= now);
   const rank = d => d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
@@ -637,7 +647,7 @@ function buildTree(D) {
   for (const g of lv1) g.leaves = [...new Set(g.kids.flatMap(c => c.leaves).concat(g.direct))];
   const used = new Set(lv1.flatMap(g => g.kids)), byStart = (a, b) => (a.start ?? 0) - (b.start ?? 0);
   // Level 1 → Level 2 → 작업. Level 2 없이 Level 1 에 바로 붙은 작업은 Level 1 아래에
-  return lv1.map(g => [node(g.rows, g.leaves, 0), g.kids.map(c => ({ c, n: node(c.rows, c.leaves, 1) })).sort((a, b) => byStart(a.n, b.n)).flatMap(({ c, n }) => [n, ...leafRows(c.leaves, 2)]).concat(leafRows(g.direct, 1))])
+  return lv1.map(g => [node(g.rows, g.leaves.concat(g.kids.map(c => c.rows[0])), 0), g.kids.map(c => ({ c, n: node(c.rows, c.leaves, 1) })).sort((a, b) => byStart(a.n, b.n)).flatMap(({ c, n }) => [n, ...leafRows(c.leaves, 2)]).concat(leafRows(g.direct, 1))])
     .concat(lv2.filter(c => !used.has(c)).map(c => [node(c.rows, c.leaves, 0), leafRows(c.leaves, 1)]))
     .sort((a, b) => byStart(a[0], b[0])).flatMap(([g, kids]) => [g, ...kids]);
 }
