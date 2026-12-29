@@ -189,7 +189,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">
       <input id="rpQ" placeholder="시나리오ID · 작업 내용 검색" style="width:220px"><input id="rpT" placeholder="담당팀" style="width:110px"><input id="rpR" placeholder="보고자" style="width:110px"><input id="rpC" placeholder="확인자" style="width:110px">
       <select id="rpL"><option value="">전체</option><option value="1">Level 1</option><option value="12">Level 1 · 2</option><option value="0">작업만</option></select>
-      <select id="rpF"><option value="">전체 상태</option><option value="done">완료</option><option value="run">진행</option><option value="issue">이슈</option><option value="wait">대기</option></select>
+      <select id="rpF"><option value="">전체 상태</option><option value="done">완료</option><option value="run">진행</option><option value="wait">대기</option></select>
       <button id="rpCsv">CSV 내보내기</button></div>
     <div id="rpSum" class="sum"></div>
     <div class="scroll" id="rpList"></div></div>
@@ -243,7 +243,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
     <h3 style="margin-top:0">작업 상태 수정</h3>
     <p style="color:var(--ink-3);margin:0 0 6px">작업을 찾아 클릭하면 상태를 직접 바꾸거나 잘못 반영된 이력을 지울 수 있습니다.</p>
     <div class="row"><input id="edQ" placeholder="시나리오ID · 담당팀 · 보고자 · 작업 검색" style="width:320px">
-      <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="issue">이슈</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
+      <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
     <div id="edList" class="scroll" style="max-height:40vh;margin-top:8px"></div>
   </div>
   <div class="box">
@@ -256,7 +256,8 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 
 <script>
 const $ = s => document.querySelector(s);
-const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
+const ST = { wait: '대기', run: '진행', done: '완료' };
+const stOf = s => s === 'issue' ? 'run' : s; // 예전 '이슈' 이력은 진행으로
 let S = [], ALL = [], SCH = [], VIEWS = (() => { try { return JSON.parse(localStorage.getItem('schs')) || (localStorage.getItem('sch') ? [localStorage.getItem('sch')] : []) } catch { return [] } })(), VIEW = '', E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open', BT = null, btMode = 'all', btLoading = false;
 let draft = null, book = null; const fold = {}; let gview = localStorage.getItem('gview') || 'all', rview = localStorage.getItem('rview') || 'all'; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
 /* ---------- 서버(Spring Boot) 연동 ---------- */
@@ -483,7 +484,7 @@ function parseChat(text, at = Date.now()) {
       return;
     }
     const body = line.replace(/【[^】]*】/g, ' ');
-    const status = /작업\s*요청/.test(body) ? 'run' : /완료|종료/.test(body) ? 'done' : /시작|착수/.test(body) ? 'run' : /오류|실패|지연|보류|중단|이슈|문제/.test(body) ? 'issue' : null;
+    const status = /작업\s*요청/.test(body) ? 'run' : /완료|종료/.test(body) ? 'done' : /시작|착수/.test(body) ? 'run' : null;
     if (!status) { bad.push('상태 미확인: ' + line.trim()); return }
     let c = m ? ALL.filter(s => s.id.toLowerCase() === m[1].toLowerCase()) : byName;
     c = pickSch(c, at); // 같은 ID가 여러 일정에 있으면: 보고 있는 일정 → 지금 진행 중(가장 가까운) 일정
@@ -524,7 +525,7 @@ function derive(all) { return (all ? SCH : shown()).flatMap(x => deriveOne(ALL.f
 const bySch = () => { const D = derive(), m = new Map(); for (const d of D) { m.has(d.sch) || m.set(d.sch, []); m.get(d.sch).push(d) } return [...m] };
 function deriveOne(list) {
   const by = {};
-  E.forEach((e, i) => (by[e.k] ||= []).push({ ...e, i }));
+  E.forEach((e, i) => (by[e.k] ||= []).push({ ...e, s: stOf(e.s), i }));
   const now = Date.now();
   const R = list.map(s => {
     const ev = (by[s.key] || []).sort((a, b) => a.t - b.t || a.i - b.i);
@@ -578,10 +579,10 @@ function render() {
     return [sg, ...buildTree(L).map(g => ({ ...g, gid: name + '|' + g.gid, depth: g.depth + 1, schName: name }))];
   }) : buildTree(D);
   renderGantt($('#gantt0'), tree, pct(D), '');
-  // 진행 중 작업 = 보고로 시작된 것(진행·이슈) + 계획상 시작됐어야 하는데 보고 없는 것(미착수)
-  const rep = T.filter(d => d.status === 'run' || d.status === 'issue');
+  // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수)
+  const rep = T.filter(d => d.status === 'run');
   const plan = T.filter(d => d.status === 'wait' && d.start != null && d.start <= now);
-  const rank = d => d.status === 'issue' ? 0 : d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
+  const rank = d => d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
   const R = (rview === 'rep' ? rep : rview === 'plan' ? plan : rep.concat(plan)).sort((a, b) => rank(a) - rank(b) || (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
   const st = d => d.status !== 'wait' ? tag(d) : `<span class="tag nos">미착수</span>${d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}`;
@@ -643,13 +644,13 @@ function node(hs, items, depth) {
   const pick = (f, k) => { const v = f(...all.map(d => d[k] ?? (f === Math.min ? Infinity : -Infinity))); return isFinite(v) ? v : null };
   g.start = pick(Math.min, 'start'); g.end = pick(Math.max, 'end'); g.as = pick(Math.min, 'as');
   const lastEv = Math.max(...all.map(d => d.ev.at(-1)?.t ?? -Infinity));
-  g.status = (g.n && g.done === g.n) || hs.some(x => x.status === 'done') ? 'done' : all.some(d => d.status === 'issue') ? 'issue' : g.as != null ? 'run' : 'wait';
+  g.status = (g.n && g.done === g.n) || hs.some(x => x.status === 'done') ? 'done' : g.as != null ? 'run' : 'wait';
   g.ae = g.status === 'done' ? pick(Math.max, 'ad') ?? lastEv : g.as != null ? (now > g.as ? now : lastEv) : null;
   g.late = g.status !== 'done' && g.end != null && now > g.end;
   return g;
 }
 function renderGantt(box, all, summary, title) {
-  const G = [], live = g => g.status === 'run' || g.status === 'issue';
+  const G = [], live = g => g.status === 'run';
   if (gview === 'run') for (const g of all) { if (live(g) && !g.sch && !g.leaf) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
   else { const st = []; // st: 위 단계들 (펼침 여부)
     all.forEach((g, i) => {
@@ -675,13 +676,13 @@ function renderGantt(box, all, summary, title) {
   if (t1 - t0 < 6e5) t1 = t0 + 6e5;
   const span = (t1 - t0) / 6e4, step = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].find(s => span / s <= 10) || 20160;
   const x = t => ((t - t0) / (t1 - t0) * 100).toFixed(2) + '%', w = (a, b) => Math.max(0, (b - a) / (t1 - t0) * 100).toFixed(2) + '%';
-  const color = g => g.late && g.status !== 'issue' ? 'var(--amber)' : { done: 'var(--green)', run: 'var(--blue)', issue: 'var(--red)', wait: 'var(--gray)' }[g.status];
+  const color = g => g.late ? 'var(--amber)' : { done: 'var(--green)', run: 'var(--blue)', wait: 'var(--gray)' }[g.status];
   const tz = new Date(t0).getTimezoneOffset() * 6e4, ticks = []; // 하루 이상 간격은 자정 기준
   for (let t = Math.ceil((t0 - tz) / (step * 6e4)) * step * 6e4 + tz; t <= t1; t += step * 6e4) ticks.push(t);
   const tl = t => { const d = new Date(t); return step >= 1440 || (span > 1440 && !d.getHours() && !d.getMinutes()) ? `${d.getMonth() + 1}/${d.getDate()}` : hm(t) }; // 여러 날이면 자정에 날짜
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
   box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head} (시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
-    <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--red)"></i>이슈</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
+    <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${tl(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk">${showNow ? `<span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span>` : `<span style="color:var(--ink-4);font-size:11px">${mdhm(t0)} ~ ${mdhm(t1)}</span>`}</div><div class="g-pct"></div></div>
     ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}${g.leaf ? ' leaf' : ''}" ${g.kids ? `data-g="${esc(g.gid)}" style="cursor:pointer"` : g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
@@ -726,7 +727,7 @@ function renderReport() {
   if (!S.length) { $('#rpList').innerHTML = '시나리오가 없습니다.'; return }
   const B = filteredReport(true), f = $('#rpF').value, R = f ? B.filter(r => r.status === f) : B, c = st => B.filter(r => r.status === st).length;
   const chip = (v, label, n, col) => `<button data-st="${v}" class="${f === v ? 'on' : ''}"><i class="dot" style="background:${col}"></i>${label} <b>${n}</b></button>`;
-  $('#rpSum').innerHTML = chip('', '전체', B.length, 'var(--ink)') + chip('done', '완료', c('done'), 'var(--green)') + chip('issue', '이슈', c('issue'), 'var(--red)')
+  $('#rpSum').innerHTML = chip('', '전체', B.length, 'var(--ink)') + chip('done', '완료', c('done'), 'var(--green)')
     + chip('run', '진행', c('run'), 'var(--blue)') + chip('wait', '대기', c('wait'), 'var(--ink-3)')
     + `<span class="sum-x">지연 <b>${B.filter(r => r.late).length}</b> · 완료율 <b>${B.length ? Math.round(c('done') / B.length * 100) : 0}%</b></span>`;
   const sc = r => multi() ? `<td>${esc(r.sch)}</td>` : '';
@@ -858,7 +859,7 @@ function openDetail(key, edit) {
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id || p.task)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
-    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${e.s}">${ST[e.s]}</span><span>${esc(e.txt)}</span>${edit ? `<button data-del="${e.id}">삭제</button>` : ''}</div>`).join('') || '없음'}`;
+    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${stOf(e.s)}">${ST[stOf(e.s)]}</span><span>${esc(e.txt)}</span>${edit ? `<button data-del="${e.id}">삭제</button>` : ''}</div>`).join('') || '없음'}`;
   $('#dlgBody').onclick = async ev => {
     const b = ev.target.closest('button'); if (!b || !edit) return;
     if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
