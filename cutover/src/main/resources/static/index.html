@@ -109,8 +109,10 @@ table tr:hover td{background:#1018280a}
 td.w{white-space:normal;min-width:220px}
 .scroll{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md)}
 .scroll table{background:transparent}
-dialog{border:1px solid var(--line-2);border-radius:var(--r-lg);padding:20px;width:min(580px,95vw);background:var(--s1);color:var(--ink);box-shadow:0 24px 64px #10182833}
+dialog{border:1px solid var(--line-2);border-radius:var(--r-lg);padding:20px;width:min(680px,95vw);background:var(--s1);color:var(--ink);box-shadow:0 24px 64px #10182833}
 dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
+.kv{width:100%;border-collapse:collapse;font-size:13px}.kv th,.kv td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.kv th{background:var(--s2);color:var(--ink-2);font-weight:500;white-space:nowrap}.kv tr>th:first-child{width:90px}.kv td{white-space:normal;overflow-wrap:anywhere;max-width:none;overflow:visible}.kv td:has(>button),.kv td:has(>.tag){white-space:nowrap;width:1%}
+.kv+.row{margin-top:10px}
 .ev{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:12px}.ev>span:not(.tag){flex:1}.ev .tag{flex:none}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:10px;border:2px solid var(--s1)}::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -853,13 +855,15 @@ function renderEdit() {
 function openDetail(key, edit) {
   const d = derive(true).find(x => x.key === key); if (!d) return;
   $('#dlgBody').innerHTML = `<h3 style="margin:0 0 6px">${esc(d.id || d.task)} ${tag(d)}</h3>
-    <div>${esc(d.task)}</div><div class="m" style="color:var(--ink-3);margin:4px 0 10px">${SCH.length > 1 ? '시나리오 ' + esc(d.sch) + ' · ' : ''}${esc(d.team)} · 보고 ${esc(d.rep)} · 확인 ${esc(d.chk)}${d.pre ? ' · 선행 ' + esc(d.pre) : ''}<br>
-    계획 ${mdhm(d.start)} ~ ${mdhm(d.end)}</div>
+    <table class="kv">${[['작업 내용', esc(d.task)], SCH.length > 1 && ['시나리오', esc(d.sch)], ['담당팀', esc(d.team)], ['보고자', esc(d.rep)], ['확인자', esc(d.chk)], d.pre && ['선행', esc(d.pre)]].filter(Boolean).map(([k, v]) => `<tr><th>${k}</th><td colspan="2">${v || '-'}</td></tr>`).join('')}
+      <tr><th></th><th style="text-align:left">시작</th><th style="text-align:left">종료</th></tr>
+      <tr><th>계획</th><td>${mdhm(d.start) || '-'}</td><td>${mdhm(d.end) || '-'}</td></tr>
+      <tr><th>실제</th><td>${d.as ? mdhm(d.as) : '-'}</td><td>${d.ad ? mdhm(d.ad) : d.as ? '진행중' : '-'}</td></tr></table>
     ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
-      <div style="max-height:160px;overflow:auto">${d.preds.map(p => `<div class="ev"><b>${esc(p.id || p.task)}</b><span>${esc(p.team)} · ${esc(p.rep)}</span>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</div>`).join('')}</div>` : ''}
+      <div style="max-height:180px;overflow:auto"><table class="kv"><tr><th>시나리오ID</th><th>담당팀 · 보고자</th><th>상태</th></tr>${d.preds.map(p => `<tr><td><b>${esc(p.id || p.task)}</b></td><td>${esc(p.team)} · ${esc(p.rep)}</td><td>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</td></tr>`).join('')}</table></div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
-    ${d.ev.map(e => `<div class="ev"><b>${mdhm(e.t)}</b><span class="tag ${stOf(e.s)}">${ST[stOf(e.s)]}</span><span>${esc(e.txt)}</span>${edit ? `<button data-del="${e.id}">삭제</button>` : ''}</div>`).join('') || '없음'}`;
+    ${d.ev.length ? `<div style="max-height:220px;overflow:auto"><table class="kv"><tr><th>시각</th><th>상태</th><th>내용</th>${edit ? '<th></th>' : ''}</tr>${d.ev.map(e => `<tr><td style="white-space:nowrap">${mdhm(e.t)}</td><td><span class="tag ${stOf(e.s)}">${ST[stOf(e.s)]}</span></td><td>${esc(e.txt)}</td>${edit ? `<td><button data-del="${e.id}">삭제</button></td>` : ''}</tr>`).join('')}</table></div>` : '<div style="color:var(--ink-3)">없음</div>'}`;
   $('#dlgBody').onclick = async ev => {
     const b = ev.target.closest('button'); if (!b || !edit) return;
     if (b.dataset.set) await sendEvents([{ k: key, s: b.dataset.set, t: Math.max(Date.now(), (d.ev.at(-1)?.t ?? 0) + 1000), txt: '수동 변경: ' + ST[b.dataset.set], src: 'manual' }]);
