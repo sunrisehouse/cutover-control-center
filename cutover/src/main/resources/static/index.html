@@ -247,6 +247,10 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
     <div class="row"><input id="edQ" placeholder="시나리오ID · 담당팀 · 보고자 · 작업 검색" style="width:320px">
       <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
     <div id="edList" class="scroll" style="max-height:40vh;margin-top:8px"></div>
+    <h3 style="margin:20px 0 8px;padding-top:16px;border-top:1px solid var(--line)">일괄 완료</h3>
+    <p style="color:var(--ink-3);margin:0 0 6px">이행 도중에 쓰기 시작해서 앞 작업의 보고가 없을 때, 기준 시각까지 계획 종료인데 보고가 없는 작업을 한 번에 '완료'로 처리합니다. 실제 시작·종료 시각은 비워 둡니다(표시: 완료 · 일괄).</p>
+    <div class="row"><select id="bkSch"></select> 기준 <input type="datetime-local" id="bkAt"> 까지 계획 종료
+      <button id="bkGo" class="pri">일괄 완료</button><button id="bkUndo">일괄 완료 취소</button><span id="bkRes" style="color:var(--ink-3)"></span></div>
   </div>
   <div class="box">
     <h3 style="margin-top:0">진행상황 초기화 · 내보내기</h3>
@@ -532,11 +536,13 @@ function deriveOne(list) {
   const R = list.map(s => {
     const ev = (by[s.key] || []).sort((a, b) => a.t - b.t || a.i - b.i);
     const status = ev.at(-1)?.s || 'wait';
-    const as = ev.find(e => e.s !== 'wait')?.t ?? null;
-    const ad = status === 'done' ? ev.at(-1).t : null;
+    // 일괄 완료(src 'bulk')는 실제 시각이 없음: 완료 상태지만 실제 시작·종료는 비워 둠
+    const bulk = status === 'done' && ev.at(-1).src === 'bulk';
+    const as = ev.find(e => e.s !== 'wait' && e.src !== 'bulk')?.t ?? null;
+    const ad = status === 'done' && !bulk ? ev.at(-1).t : null;
     const late = status !== 'done' && ((s.end != null && now > s.end) || (status === 'wait' && s.start != null && now > s.start));
     const delay = s.end == null ? null : ad != null ? Math.round((ad - s.end) / 6e4) : late ? Math.round((now - s.end) / 6e4) : null;
-    return { ...s, ev, status, as, ad, late, delay };
+    return { ...s, ev, status, as, ad, late, delay, bulk };
   });
   // 선행: 열에 시나리오ID가 적혀 있으면 그 작업, O 표시면 계획상 이 작업 시작 전에 끝나는 모든 작업
   const lastLv = {};
@@ -711,7 +717,7 @@ function renderGantt(box, all, summary, title) {
     const k = e.target.closest('[data-k]'); if (k) openDetail(k.dataset.k);
   };
 }
-const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
+const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.bulk ? ' <span class="tag" title="실제 시각 없이 일괄 완료 처리">일괄</span>' : ''}${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
 
 // 시나리오 목록: 엑셀 순서, Level 단계(시작/종료 행)는 첫 행에 한 줄로
 function reportRows() { return bySch().flatMap(([, D]) => reportRowsOne(D)) }
@@ -858,6 +864,7 @@ $('#btSum').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { bt
 $('#btNow').onclick = () => loadBatches(true);
 setInterval(() => { if (location.hash === '#batch' && $('#btAuto').checked) loadBatches() }, 60000);
 function renderEdit() {
+  bkInit();
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
   const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
   $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
@@ -870,7 +877,7 @@ function openDetail(key, edit) {
     <table class="kv">${[['작업 내용', esc(d.task)], SCH.length > 1 && ['시나리오', esc(d.sch)], ['담당팀', esc(d.team)], ['보고자', esc(d.rep)], ['확인자', esc(d.chk)], d.pre && ['선행', esc(d.pre)]].filter(Boolean).map(([k, v]) => `<tr><th>${k}</th><td colspan="2">${v || '-'}</td></tr>`).join('')}
       <tr><th></th><th style="text-align:left">시작</th><th style="text-align:left">종료</th></tr>
       <tr><th>계획</th><td>${mdhm(d.start) || '-'}</td><td>${mdhm(d.end) || '-'}</td></tr>
-      <tr><th>실제</th><td>${d.as ? mdhm(d.as) : '-'}</td><td>${d.ad ? mdhm(d.ad) : d.as ? '진행중' : '-'}</td></tr></table>
+      <tr><th>실제</th><td>${d.as ? mdhm(d.as) : '-'}</td><td>${d.ad ? mdhm(d.ad) : d.bulk ? '일괄 완료' : d.as ? '진행중' : '-'}</td></tr></table>
     ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
     ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
       <div style="max-height:180px;overflow:auto"><table class="kv"><tr><th>시나리오ID</th><th>담당팀 · 보고자</th><th>상태</th></tr>${d.preds.map(p => `<tr><td><b>${esc(p.id || p.task)}</b></td><td>${esc(p.team)} · ${esc(p.rep)}</td><td>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</td></tr>`).join('')}</table></div>` : ''}
@@ -929,6 +936,30 @@ $('#apply').onclick = async () => {
 $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
 $('#edList').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k, true) };
 $('#edQ').oninput = $('#edF').onchange = renderEdit;
+/* ---------- 일괄 완료 ---------- */
+const bkLocal = t => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16) };
+function bkInit() {
+  const sel = $('#bkSch'), cur = sel.value;
+  sel.innerHTML = SCH.map(x => `<option ${x.name === (cur || VIEW) ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  if (!$('#bkAt').value) $('#bkAt').value = bkLocal(Date.now());
+  bkPreview();
+}
+const bkTargets = () => { const at = new Date($('#bkAt').value).getTime(); return isNaN(at) ? [] : derive(true).filter(d => d.sch === $('#bkSch').value && d.status === 'wait' && !d.ev.length && d.end != null && d.end <= at) };
+const bkPreview = () => { const n = bkTargets().length, u = E.filter(e => e.src === 'bulk' && ALL.some(s => s.key === e.k && s.sch === $('#bkSch').value)).length; $('#bkRes').textContent = `대상 ${n}건${u ? ` · 이미 일괄 완료 ${u}건` : ''}` };
+$('#bkSch').onchange = $('#bkAt').oninput = bkPreview;
+$('#bkGo').onclick = async () => {
+  const T = bkTargets(), at = $('#bkAt').value.replace('T', ' ');
+  if (!T.length) return alert('대상 작업이 없습니다.');
+  if (!confirm(`'${$('#bkSch').value}' 시나리오에서 ${at} 까지 계획 종료인데 보고가 없는 ${T.length}건을 일괄 완료합니다. 계속할까요?`)) return;
+  await sendEvents(T.map(d => ({ k: d.key, s: 'done', t: d.end, txt: `일괄 완료 (기준 ${at})`, src: 'bulk' })));
+  bkPreview();
+};
+$('#bkUndo').onclick = async () => {
+  const ids = E.filter(e => e.src === 'bulk' && ALL.some(s => s.key === e.k && s.sch === $('#bkSch').value)).map(e => e.id);
+  if (!ids.length) return alert('취소할 일괄 완료가 없습니다.');
+  if (!confirm(`'${$('#bkSch').value}' 시나리오의 일괄 완료 ${ids.length}건을 취소합니다(보고로 들어온 이력은 그대로). 계속할까요?`)) return;
+  await delEvents(ids); bkPreview();
+};
 
 // 엑셀 제목 행·파일명에서 버전 찾기: v1.3, Ver 2.0, 버전 1.3, 1.3版 등
 function findVer(texts) {
