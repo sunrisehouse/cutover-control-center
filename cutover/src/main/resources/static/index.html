@@ -571,7 +571,7 @@ function render() {
   if (page === 'defect') return renderDefect();
   if (page === 'batch') { if (!BT) loadBatches(); return renderBatch() }
   if (!S.length) { $('#gantt').innerHTML = '<div class="box">관리자 페이지에서 시나리오 엑셀을 먼저 업로드하세요.</div>'; $('#running').innerHTML = ''; return }
-  const groups = bySch(), D = groups.flatMap(([, x]) => x), T = D.filter(d => !lvOf(d)), now = Date.now();
+  const groups = bySch(), D = groups.flatMap(([, x]) => x), now = Date.now();
   const pct = L => { const t = L.filter(d => !lvOf(d)), n = t.filter(d => d.status === 'done').length; return `작업 ${t.length ? Math.round(n / t.length * 100) : 0}% (${n}/${t.length})` };
   // 그래프는 하나. 전체 시나리오면 시나리오가 맨 위 줄(눌러서 Level 1·2 펼침), 하나를 고르면 그 시나리오의 Level 1·2
   $('#gantt').innerHTML = '<div class="box" id="gantt0"></div>';
@@ -581,9 +581,11 @@ function render() {
     return [sg, ...buildTree(L).map(g => ({ ...g, gid: name + '|' + g.gid, depth: g.depth + 1, schName: name }))];
   }) : buildTree(D);
   renderGantt($('#gantt0'), tree, pct(D), '');
-  // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수)
-  const rep = T.filter(d => d.status === 'run');
-  const plan = T.filter(d => d.status === 'wait' && d.start != null && d.start <= now);
+  // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수). Level 1·2 행도 같은 작업으로 포함
+  // (같은 Level·ID·담당팀의 시작/종료 표시 행은 한 줄로)
+  const seen = new Set(), W = D.filter(d => { if (!lvOf(d)) return true; const k = d.sch + '|' + lvOf(d) + '|' + (d.id || d.task).toLowerCase() + '|' + d.team; return !seen.has(k) && seen.add(k) });
+  const rep = W.filter(d => d.status === 'run');
+  const plan = W.filter(d => d.status === 'wait' && d.start != null && d.start <= now);
   const rank = d => d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
   const R = (rview === 'rep' ? rep : rview === 'plan' ? plan : rep.concat(plan)).sort((a, b) => rank(a) - rank(b) || (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
@@ -597,9 +599,9 @@ function render() {
   };
   const seg = `<span class="seg" id="rview">${[['all', `전체 ${rep.length + plan.length}`], ['rep', `보고로 시작 ${rep.length}`], ['plan', `계획상 미착수 ${plan.length}`]].map(([v, t]) => `<button data-v="${v}" class="${rview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
   $('#running').innerHTML = `<div class="row" style="justify-content:space-between"><b>진행 중 작업 (${R.length})</b>${seg}</div>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
-    <tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획 시작</th><th>실제 시작</th><th>계획 종료</th><th>남은 시간</th></tr>
+    <tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획 시작</th><th>실제 시작</th><th>계획 종료</th><th>남은 시간</th></tr>
     ${R.map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer">
-      <td>${st(d)}</td>${sc(d)}<td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${mdhm(d.start)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.end)}</td><td>${left(d)}</td></tr>`).join('')}</table></div>`
+      <td>${st(d)}</td>${sc(d)}<td>${lvOf(d) ? `<span class="tag">Lv${lvOf(d)}</span>` : ''}</td><td>${lvOf(d) ? `<b>${esc(d.id) || '-'}</b>` : esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${mdhm(d.start)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.end)}</td><td>${left(d)}</td></tr>`).join('')}</table></div>`
     : `<div style="color:var(--ink-3);margin-top:6px">${rview === 'plan' ? '계획상 시작됐어야 하는데 보고 없는 작업이 없습니다.' : '진행 중인 작업이 없습니다.'}</div>`);
   $('#rview').onclick = e => { const v = e.target.dataset.v; if (!v) return; rview = v; localStorage.setItem('rview', v); render() };
 }
