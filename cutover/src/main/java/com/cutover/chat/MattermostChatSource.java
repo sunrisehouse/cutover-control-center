@@ -77,6 +77,10 @@ public class MattermostChatSource implements ChatSource {
             if (team.isBlank() || channel.isBlank()) throw new IllegalStateException("mattermost.channel-id 또는 mattermost.team + mattermost.channel 을 설정하세요");
             channelId = get("/teams/name/" + enc(team) + "/channels/name/" + enc(channel)).path("id").asText();
         }
+        // Mattermost ID 는 영문 소문자·숫자 26자 (채널 URL 의 이름이나 다른 해시값이 아님)
+        if (!channelId.matches("[a-z0-9]{26}"))
+            throw new IllegalStateException("mattermost.channel-id '" + channelId + "' 는 Mattermost 채널 ID 형식(영문 소문자·숫자 26자)이 아닙니다. "
+                    + "채널 이름 옆 ∨ > 채널 정보 보기(View Info)의 ID 를 넣거나, channel-id 를 지우고 team + channel(채널 URL 의 이름)을 쓰세요");
         if (since == 0) since = System.currentTimeMillis() - lookbackHours * 3_600_000L;
         JsonNode r = get("/channels/" + channelId + "/posts?since=" + since);
         List<ChatMessage> out = new ArrayList<>();

@@ -29,6 +29,6 @@ datasource:
 #   token: (개인 액세스 토큰 또는 봇 토큰)     # 그 채널을 읽을 수 있는 계정
 #   team: myteam                            # 채널 주소 .../myteam/channels/cutover-report 의 앞부분
 #   channel: cutover-report                 #               〃                       의 뒷부분
-#   # channel-id: abc123...                 # team/channel 대신 채널 ID 를 직접 줘도 됨
+#   # channel-id: 영문소문자·숫자 26자        # team/channel 대신 채널 ID (채널 메뉴 > 채널 정보 보기)
 #   use-post-time: false                    # false: 메시지 안 시각(업무망 보고 시각) 사용. true: Mattermost 에 올린 시각
 #   lookback-hours: 24                      # 서버 시작 시 몇 시간 전 글부터 읽을지
