@@ -27,7 +27,14 @@ header a{color:var(--ink-3);text-decoration:none;padding:6px 12px;border-radius:
 header a:hover{color:var(--ink);background:var(--s2)}
 header a.on{color:var(--ink);background:var(--s3);box-shadow:inset 0 0 0 1px var(--line-2)}
 #meta{color:var(--ink-3);font-size:12px}
-#schSel{padding:4px 8px;font-weight:500}
+#schSel{position:relative}
+.msel summary{list-style:none;cursor:pointer;padding:5px 30px 5px 10px;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--s1);font-weight:500;min-width:180px;position:relative;user-select:none}
+.msel summary::-webkit-details-marker{display:none}
+.msel summary::after{content:'▾';position:absolute;right:10px;color:var(--ink-3)}
+.msel-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;min-width:260px;background:var(--s1);border:1px solid var(--line-2);border-radius:var(--r-md);box-shadow:0 8px 24px #10182822;padding:6px}
+.msel-pop label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.msel-pop label:hover{background:var(--s2)}
+.msel-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 main{padding:20px;max-width:1680px;margin:0 auto}
 button{font:inherit;font-weight:500;padding:6px 12px;border:1px solid var(--line-2);background:var(--s1);color:var(--ink);border-radius:var(--r-md);cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
 button:hover{background:var(--s3);border-color:var(--line-3)}
@@ -112,11 +119,12 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 .tpPre .f0{background:#e8efff}.tpPre .f1{background:#fff3d6}.tpPre .over{background:#fde2e2;color:var(--red)}.tpPre .rl{color:var(--ink-3)}
 #tpFields input{width:100%;box-sizing:border-box;font-family:ui-monospace,'D2Coding',Consolas,monospace}
 #tpFields td.bad{color:var(--red);font-weight:600}
+.g-row.leaf .g-lab b{font-weight:500;color:var(--ink-2)}
 </style>
 </head>
 <body>
 <header>
-  <b>이행 시나리오 상황판</b><select id="schSel" title="시나리오" hidden></select><span id="meta"></span>
+  <b>이행 시나리오 상황판</b><details class="msel" id="schSel" hidden><summary id="schBtn"></summary><div class="msel-pop" id="schPop"></div></details><span id="meta"></span>
   <nav><a href="#" id="navBoard">상황판</a><a href="#report" id="navReport">시나리오</a><a href="#defect" id="navDefect">결함</a><a href="#batch" id="navBatch">배치</a><a href="#tp" id="navTp">전문</a><a href="#admin" id="navAdmin">관리자</a></nav>
 </header>
 
@@ -249,7 +257,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
 <script>
 const $ = s => document.querySelector(s);
 const ST = { wait: '대기', run: '진행', done: '완료', issue: '이슈' };
-let S = [], ALL = [], SCH = [], VIEW = localStorage.getItem('sch') || '', E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open', BT = null, btMode = 'all', btLoading = false;
+let S = [], ALL = [], SCH = [], VIEWS = (() => { try { return JSON.parse(localStorage.getItem('schs')) || (localStorage.getItem('sch') ? [localStorage.getItem('sch')] : []) } catch { return [] } })(), VIEW = '', E = [], META = {}, VER = null, DF = null, DVER = null, dfMode = 'open', BT = null, btMode = 'all', btLoading = false;
 let draft = null, book = null; const fold = {}; let gview = localStorage.getItem('gview') || 'all', rview = localStorage.getItem('rview') || 'all'; // Level 1 펼침 상태 (사용자가 누른 것만 기억)
 /* ---------- 서버(Spring Boot) 연동 ---------- */
 const api = async (path, body) => {
@@ -263,17 +271,20 @@ const setState = st => {
   SCH = d.schedules || (d.scenario ? [{ name: d.meta?.sheet || '기본', scenario: d.scenario, meta: d.meta || {} }] : []);
   SCH.sort((a, b) => schRange(a)[0] - schRange(b)[0]);
   ALL = SCH.flatMap(x => x.scenario.map(s => ({ ...s, sch: x.name })));
-  if (VIEW && !SCH.some(x => x.name === VIEW)) VIEW = '';
-  S = VIEW ? ALL.filter(s => s.sch === VIEW) : ALL;
+  VIEWS = VIEWS.filter(n => SCH.some(x => x.name === n)); if (VIEWS.length === SCH.length) VIEWS = [];
+  VIEW = VIEWS.length === 1 ? VIEWS[0] : ''; // 시나리오 하나만 골랐을 때 (채팅 반영·초기화 대상)
+  S = VIEWS.length ? ALL.filter(s => VIEWS.includes(s.sch)) : ALL;
   META = (VIEW ? SCH.find(x => x.name === VIEW)?.meta : SCH.length === 1 ? SCH[0].meta : null) || {};
   VER = st.ver; E = st.events; renderSch(); render(); return st;
 };
 const schRange = x => { const t = x.scenario.flatMap(s => [s.start, s.end]).filter(v => v != null); return t.length ? [Math.min(...t), Math.max(...t)] : [Infinity, -Infinity] };
-const multi = () => !VIEW && SCH.length > 1; // 여러 일정을 한 화면에 볼 때 '일정' 열 표시
+const shown = () => VIEWS.length ? SCH.filter(x => VIEWS.includes(x.name)) : SCH;
+const multi = () => shown().length > 1; // 여러 일정을 한 화면에 볼 때 '일정' 열 표시
 function renderSch() {
-  const sel = $('#schSel'); sel.hidden = SCH.length < 2;
-  sel.innerHTML = `<option value="">전체 시나리오 (${SCH.length})</option>` + SCH.map(x => `<option ${x.name === VIEW ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
-  sel.value = VIEW;
+  $('#schSel').hidden = SCH.length < 2;
+  $('#schBtn').textContent = !VIEWS.length ? `전체 시나리오 (${SCH.length})` : VIEWS.length === 1 ? VIEWS[0] : `${VIEWS.length}개 시나리오 선택`;
+  $('#schPop').innerHTML = `<label><input type="checkbox" data-all ${VIEWS.length ? '' : 'checked'}> 전체 시나리오</label><hr>`
+    + SCH.map(x => `<label><input type="checkbox" data-n="${esc(x.name)}" ${VIEWS.includes(x.name) ? 'checked' : ''}> ${esc(x.name)}${x.meta?.ver ? ` <small style="color:var(--ink-3)">${esc(x.meta.ver)}</small>` : ''}</label>`).join('');
   $('#schList').innerHTML = SCH.map(x => `<option value="${esc(x.name)}">`).join('');
   if (!$('#schName').value && VIEW) $('#schName').value = VIEW;
   $('#schInfo').innerHTML = SCH.length ? `<table><tr><th>시나리오</th><th>버전</th><th>건수</th><th>계획</th><th>출처</th><th>저장</th><th></th></tr>${SCH.map(x => { const [a, b] = schRange(x); return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.meta.ver || '')}</td><td>${x.scenario.length}</td><td>${isFinite(a) ? mdhm(a) + ' ~ ' + mdhm(b) : ''}</td><td>${esc([x.meta.file, x.meta.sheet].filter(Boolean).join(' · '))}</td><td>${mdhm(x.meta.at)}</td><td><button data-delsch="${esc(x.name)}">삭제</button></td></tr>` }).join('')}</table>` : '';
@@ -502,13 +513,14 @@ function parseChat(text, at = Date.now()) {
 function pickSch(c, at) {
   const names = [...new Set(c.map(s => s.sch))]; if (names.length < 2) return c;
   if (names.includes(VIEW)) return c.filter(s => s.sch === VIEW);
+  const sel = names.filter(n => VIEWS.includes(n)); if (sel.length === 1) return c.filter(s => s.sch === sel[0]); if (sel.length) return pickSch(c.filter(s => sel.includes(s.sch)), at);
   const dist = n => { const [a, b] = schRange(SCH.find(x => x.name === n)); return at < a ? a - at : at > b ? at - b : 0 };
   const best = names.sort((a, b) => dist(a) - dist(b))[0];
   return c.filter(s => s.sch === best);
 }
 /* ---------- 상태 계산 ---------- */
 // 일정마다 따로 계산 (선행 'O'는 같은 일정 안에서만). all=true 면 보고 있는 일정과 상관없이 전부
-function derive(all) { return (all || !VIEW ? SCH : SCH.filter(x => x.name === VIEW)).flatMap(x => deriveOne(ALL.filter(s => s.sch === x.name))) }
+function derive(all) { return (all ? SCH : shown()).flatMap(x => deriveOne(ALL.filter(s => s.sch === x.name))) }
 const bySch = () => { const D = derive(), m = new Map(); for (const d of D) { m.has(d.sch) || m.set(d.sch, []); m.get(d.sch).push(d) } return [...m] };
 function deriveOne(list) {
   const by = {};
@@ -548,7 +560,7 @@ function deriveOne(list) {
 function render() {
   const page = { '#admin': 'admin', '#report': 'report', '#defect': 'defect', '#batch': 'batch', '#tp': 'tp' }[location.hash] || 'board', admin = page === 'admin';
   for (const p of ['board', 'report', 'defect', 'batch', 'tp', 'admin']) { $('#' + p).hidden = p !== page; $('#nav' + p[0].toUpperCase() + p.slice(1)).className = p === page ? 'on' : '' }
-  $('#meta').textContent = !SCH.length ? '시나리오 없음 → 관리자에서 업로드' : multi() ? `${SCH.length}개 시나리오 · ${S.length}건`
+  $('#meta').textContent = !SCH.length ? '시나리오 없음 → 관리자에서 업로드' : multi() ? `${shown().length}개 시나리오 · ${S.length}건`
     : `${[META.ver, META.file, META.sheet].filter(Boolean).join(' · ')} · ${S.length}건 · 저장 ${mdhm(META.at)}`;
   if (admin) return renderEdit();
   if (page === 'tp') return tpOpen();
@@ -596,7 +608,7 @@ function buildTree(D) {
   const leaves = D.filter(d => !lvOf(d)), heads = D.filter(d => lvOf(d) === 1 || lvOf(d) === 2);
   if (!heads.length) { // Level 표시가 없으면 ID 앞부분(-T.. 제외)으로 묶음
     const m = new Map(); leaves.forEach(d => { m.has(d.stage) || m.set(d.stage, []); m.get(d.stage).push(d) });
-    return [...m].map(([id, L]) => node([{ id, task: '', status: 'wait', ev: [] }], L, 0)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    return [...m].map(([id, L]) => [node([{ id, task: '', status: 'wait', ev: [] }], L, 0), L]).sort((a, b) => (a[0].start ?? 0) - (b[0].start ?? 0)).flatMap(([g, L]) => [g, ...leafRows(L, 1)]);
   }
   const idx = new Map(D.map((d, i) => [d, i]));
   // 같은 Level·ID·담당팀 행(시작/종료 표시 행)은 하나의 단계로 묶음
@@ -619,10 +631,13 @@ function buildTree(D) {
   for (const d of rest) lv1For(idx.get(d))?.direct.push(d);
   for (const g of lv1) g.leaves = [...new Set(g.kids.flatMap(c => c.leaves).concat(g.direct))];
   const used = new Set(lv1.flatMap(g => g.kids)), byStart = (a, b) => (a.start ?? 0) - (b.start ?? 0);
-  return lv1.map(g => [node(g.rows, g.leaves, 0), g.kids.map(c => node(c.rows, c.leaves, 1)).sort(byStart)])
-    .concat(lv2.filter(c => !used.has(c)).map(c => [node(c.rows, c.leaves, 0), []]))
+  // Level 1 → Level 2 → 작업. Level 2 없이 Level 1 에 바로 붙은 작업은 Level 1 아래에
+  return lv1.map(g => [node(g.rows, g.leaves, 0), g.kids.map(c => ({ c, n: node(c.rows, c.leaves, 1) })).sort((a, b) => byStart(a.n, b.n)).flatMap(({ c, n }) => [n, ...leafRows(c.leaves, 2)]).concat(leafRows(g.direct, 1))])
+    .concat(lv2.filter(c => !used.has(c)).map(c => [node(c.rows, c.leaves, 0), leafRows(c.leaves, 1)]))
     .sort((a, b) => byStart(a[0], b[0])).flatMap(([g, kids]) => [g, ...kids]);
 }
+// 작업 한 줄 (그래프 맨 아래 단계). 누르면 작업 상세
+const leafRows = (L, depth) => [...L].sort((a, b) => (a.start ?? 0) - (b.start ?? 0)).map(d => Object.assign(node([d], [], depth), { gid: 't|' + d.key, leaf: true, late: d.late }));
 function node(hs, items, depth) {
   const h = hs[0], now = Date.now(), all = items.concat(hs), g = { hs, gid: h.key || h.id, id: h.id, key: hs.at(-1).key, task: h.task, depth, n: items.length, done: items.filter(d => d.status === 'done').length };
   const pick = (f, k) => { const v = f(...all.map(d => d[k] ?? (f === Math.min ? Infinity : -Infinity))); return isFinite(v) ? v : null };
@@ -635,7 +650,7 @@ function node(hs, items, depth) {
 }
 function renderGantt(box, all, summary, title) {
   const G = [], live = g => g.status === 'run' || g.status === 'issue';
-  if (gview === 'run') for (const g of all) { if (live(g) && !g.sch) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
+  if (gview === 'run') for (const g of all) { if (live(g) && !g.sch && !g.leaf) { g.kids = 0; G.push(g) } } // 진행 중 단계만, 펼침 없이
   else { const st = []; // st: 위 단계들 (펼침 여부)
     all.forEach((g, i) => {
       while (st.length && st.at(-1).depth >= g.depth) st.pop();
@@ -645,10 +660,13 @@ function renderGantt(box, all, summary, title) {
     });
   }
   const ts = G.flatMap(g => [g.start, g.end, g.as, g.ae]).filter(t => t != null && isFinite(t));
-  const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-  const bindSel = () => box.querySelectorAll('.seg button').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
+  const sel = `<span class="seg">${[['all', '전체'], ['run', '진행 중만']].map(([v, t]) => `<button data-v="${v}" class="${gview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`
+    + (gview === 'all' ? ` <button data-fold="0" style="margin-left:6px">모두 접기</button> <button data-fold="1">모두 펼치기</button>` : '');
+  const bindSel = () => {
+    box.querySelectorAll('.seg button').forEach(b => b.onclick = e => { e.stopPropagation(); gview = b.dataset.v; localStorage.setItem('gview', gview); render() });
+    // 모두 접기: 맨 위 줄만 / 모두 펼치기: 작업까지 전부
+    box.querySelectorAll('[data-fold]').forEach(b => b.onclick = e => { e.stopPropagation(); const open = b.dataset.fold === '1'; all.forEach((g, i) => { if (all[i + 1]?.depth > g.depth) fold[g.gid] = open }); render() });
+  };
   const head = (title ? `<span style="color:var(--accent-h)">${esc(title)}</span> · ` : '') + '단계별 진행';
   if (!ts.length) { box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head}</b>${sel}</div><div style="color:var(--ink-3);margin-top:8px">${gview === 'run' ? '지금 진행 중인 단계가 없습니다.' : '계획 시각이 없어 그래프를 그릴 수 없습니다.'}</div>`; return bindSel() }
   let t0 = Math.min(...ts), t1 = Math.max(...ts), now = Date.now();
@@ -662,12 +680,12 @@ function renderGantt(box, all, summary, title) {
   for (let t = Math.ceil((t0 - tz) / (step * 6e4)) * step * 6e4 + tz; t <= t1; t += step * 6e4) ticks.push(t);
   const tl = t => { const d = new Date(t); return step >= 1440 || (span > 1440 && !d.getHours() && !d.getMinutes()) ? `${d.getMonth() + 1}/${d.getDate()}` : hm(t) }; // 여러 날이면 자정에 날짜
   const grid = ticks.map(t => `<div class="g-tick" style="left:${x(t)}"></div>`).join('') + (showNow ? `<div class="g-now" style="left:${x(now)}" title="현재 ${hm(now)}"></div>` : '');
-  box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head} (Level 1·2 · 시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
+  box.innerHTML = `<div class="row" style="justify-content:space-between"><b>${head} (시간 기준) <span style="font-weight:normal;color:var(--ink-3);margin-left:8px">${summary}</span> ${sel}</b>
     <div class="g-leg"><span><i style="background:var(--plan)"></i>계획</span><span><i style="background:var(--green)"></i>완료</span><span><i style="background:var(--blue)"></i>진행</span><span><i style="background:var(--red)"></i>이슈</span><span><i style="background:var(--amber)"></i>지연</span>${showNow ? '<span><i style="background:var(--red);width:2px;border-radius:0"></i>현재</span>' : ''}</div></div>
     <div class="gantt"><div class="g-axis" style="margin-top:8px"><div class="g-lab"></div><div class="g-trk">${ticks.map(t => `<div class="g-tick" style="border:0;left:${x(t)}"><span style="top:2px">${tl(t)}</span></div>`).join('')}</div><div class="g-pct"></div></div>
     <div class="g-axis" style="height:16px"><div class="g-lab"></div><div class="g-trk">${showNow ? `<span class="g-nowlab" style="left:${x(now)}">현재 ${hm(now)}</span>` : `<span style="color:var(--ink-4);font-size:11px">${mdhm(t0)} ~ ${mdhm(t1)}</span>`}</div><div class="g-pct"></div></div>
-    ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}" ${g.kids ? `data-g="${esc(g.gid)}" style="cursor:pointer"` : g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
-      <div class="g-lab">${'　'.repeat(g.depth)}${g.kids ? (g.open ? '▾ ' : '▸ ') : ''}${g.sch ? `<b style="color:var(--accent-h)">${esc(g.task)}</b>${g.ver ? ` <small>${esc(g.ver)}</small>` : ''}` : `<b>${esc(g.id || g.task)}</b> ${g.id ? `<small>${esc(g.task)}</small>` : ''}`}${gview === 'run' && SCH.length > 1 && !VIEW ? ` <small style="color:var(--accent-h)">${esc(g.schName || '')}</small>` : ''}</div>
+    ${G.map(g => `<div class="g-row ${g.depth ? 'sub' : ''}${g.leaf ? ' leaf' : ''}" ${g.kids ? `data-g="${esc(g.gid)}" style="cursor:pointer"` : g.key ? `data-k="${esc(g.key)}" style="cursor:pointer"` : ''} title="${esc(g.id)} ${esc(g.task)}&#10;계획 ${hm(g.start)}~${hm(g.end)}&#10;실제 ${g.as ? hm(g.as) + '~' + (g.status === 'done' ? hm(g.ae) : '진행중') : '미착수'}&#10;${g.done}/${g.n} 완료${g.late ? ' · 지연' : ''}">
+      <div class="g-lab">${'　'.repeat(g.depth)}${g.kids ? (g.open ? '▾ ' : '▸ ') : ''}${g.sch ? `<b style="color:var(--accent-h)">${esc(g.task)}</b>${g.ver ? ` <small>${esc(g.ver)}</small>` : ''}` : `<b>${esc(g.id || g.task)}</b> ${g.id ? `<small>${esc(g.task)}</small>` : ''}`}${gview === 'run' && multi() ? ` <small style="color:var(--accent-h)">${esc(g.schName || '')}</small>` : ''}</div>
       <div class="g-trk">${grid}
         ${g.start != null ? `<div class="g-plan" style="left:${x(g.start)};width:${w(g.start, g.end ?? g.start)}"></div>` : ''}
         ${g.as != null ? `<div class="g-act" style="left:${x(g.as)};width:${w(g.as, g.ae)};background:${color(g)}"></div>` : ''}</div>
@@ -1015,12 +1033,18 @@ $('#schInfo').onclick = async e => {
   if (ev.length) await delEvents(ev.map(x => x.id));
   await sendScenario({ schedules: SCH.filter(x => x.name !== n).map(x => ({ name: x.name, scenario: x.scenario, meta: x.meta })) });
 };
-$('#schSel').onchange = () => { VIEW = $('#schSel').value; localStorage.setItem('sch', VIEW); setState({ ver: VER, data: { schedules: SCH }, events: E }) };
+$('#schPop').onchange = e => {
+  const c = e.target;
+  if (c.dataset.all != null) VIEWS = [];
+  else VIEWS = [...$('#schPop').querySelectorAll('input[data-n]:checked')].map(x => x.dataset.n);
+  localStorage.setItem('schs', JSON.stringify(VIEWS)); setState({ ver: VER, data: { schedules: SCH }, events: E });
+};
+document.addEventListener('click', e => { if (!e.target.closest('#schSel')) $('#schSel').open = false }, true); // 바깥을 누르면 닫힘
 // 일정을 골라 보고 있으면 그 일정의 이력만, '전체 일정'이면 모두
 $('#resetEv').onclick = async () => {
-  const keys = new Set(S.map(s => s.key)), ev = VIEW ? E.filter(e => keys.has(e.k)) : E;
-  if (!confirm(`${VIEW ? `'${VIEW}' 시나리오의 ` : '모든 시나리오의 '}진행 이력 ${ev.length}건을 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) return;
-  if (VIEW) await delEvents(ev.map(e => e.id)); else setState(await api('api/events/reset', {}));
+  const part = VIEWS.length > 0, keys = new Set(S.map(s => s.key)), ev = part ? E.filter(e => keys.has(e.k)) : E;
+  if (!confirm(`${part ? VIEWS.map(n => `'${n}'`).join(', ') + ' 시나리오의 ' : '모든 시나리오의 '}진행 이력 ${ev.length}건을 삭제하고 처음 상태로 되돌립니다.\n되돌린 이력은 복구할 수 없습니다. 계속할까요?`)) return;
+  if (part) await delEvents(ev.map(e => e.id)); else setState(await api('api/events/reset', {}));
 };
 $('#export').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
