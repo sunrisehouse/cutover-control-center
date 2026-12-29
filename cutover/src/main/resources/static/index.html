@@ -595,7 +595,15 @@ function render() {
   // 진행 중 작업 = 보고로 시작된 것(진행) + 계획상 시작됐어야 하는데 보고 없는 것(미착수). Level 1·2 행 포함
   const W = uniq(D);
   const rep = W.filter(d => d.status === 'run');
-  const plan = W.filter(d => d.status === 'wait' && d.start != null && d.start <= now);
+  // 미착수는 '지금 진행 중인 시나리오'만: 계획 기간 안이거나, 보고가 들어왔는데 아직 다 끝나지 않은 시나리오.
+  // 보고 없이 지나간 시나리오(지난 리허설 등)는 위 시나리오 선택에서 그 시나리오 하나만 고르면 보임
+  const active = new Set(groups.filter(([name, L]) => {
+    if (VIEWS.length === 1) return true;
+    const [a, b] = schRange(SCH.find(x => x.name === name)), reported = L.some(d => d.status !== 'wait'), open = L.some(d => d.status !== 'done');
+    return now >= a && (now <= b || (reported && open));
+  }).map(([name]) => name));
+  const plan = W.filter(d => d.status === 'wait' && d.start != null && d.start <= now && active.has(d.sch));
+  const hidden = groups.length - active.size;
   const rank = d => d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
   const R = (rview === 'rep' ? rep : rview === 'plan' ? plan : rep.concat(plan)).sort((a, b) => rank(a) - rank(b) || (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
@@ -608,7 +616,7 @@ function render() {
     return m < 0 ? `<span style="color:var(--red)">${fm(-m)} 초과</span>` : fm(m);
   };
   const seg = `<span class="seg" id="rview">${[['all', `전체 ${rep.length + plan.length}`], ['rep', `보고로 시작 ${rep.length}`], ['plan', `계획상 미착수 ${plan.length}`]].map(([v, t]) => `<button data-v="${v}" class="${rview === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-  $('#running').innerHTML = `<div class="row" style="justify-content:space-between"><b>진행 중 작업 (${R.length})</b>${seg}</div>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
+  $('#running').innerHTML = `<div class="row" style="justify-content:space-between"><b>진행 중 작업 (${R.length})${hidden ? ` <small style="font-weight:normal;color:var(--ink-3)" title="보고 없이 계획 기간이 지난 시나리오는 미착수 목록에서 뺍니다. 위에서 그 시나리오 하나만 고르면 보입니다.">· 지난 시나리오 ${hidden}개 미착수 제외</small>` : ''}</b>${seg}</div>` + (R.length ? `<div class="scroll" style="margin-top:8px"><table>
     <tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획 시작</th><th>실제 시작</th><th>계획 종료</th><th>남은 시간</th></tr>
     ${R.map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer">
       <td>${st(d)}</td>${sc(d)}<td>${lvOf(d) ? `<span class="tag">Lv${lvOf(d)}</span>` : ''}</td><td>${lvOf(d) ? `<b>${esc(d.id) || '-'}</b>` : esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${mdhm(d.start)}</td><td>${mdhm(d.as)}</td><td>${mdhm(d.end)}</td><td>${left(d)}</td></tr>`).join('')}</table></div>`
