@@ -98,7 +98,7 @@ summary{cursor:pointer}
 .g-leg i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:5px;vertical-align:middle}
 .tag{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 7px;border-radius:999px;font-size:11px;font-weight:500;color:var(--ink-2);background:var(--s3);box-shadow:inset 0 0 0 1px var(--line-2);white-space:nowrap}
 .tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gray)}
-.tag.pre::before{background:var(--ink-3)}.tag.ready::before{background:var(--teal)}
+
 .tag.run::before{background:var(--blue)}.tag.done::before{background:var(--green)}.tag.issue::before{background:var(--red)}.tag.late::before{background:var(--amber)}
 .tag.issue{color:#b42318;background:var(--red-bg)}.tag.nos{color:#92400e;background:var(--amber-bg)}.tag.nos::before{background:var(--amber)}.tag.late{color:#92400e;background:var(--amber-bg)}
 table{border-collapse:separate;border-spacing:0;width:100%;background:var(--s1)}
@@ -245,7 +245,7 @@ dialog::backdrop{background:#10182866;backdrop-filter:blur(2px)}
     <h3 style="margin-top:0">작업 상태 수정</h3>
     <p style="color:var(--ink-3);margin:0 0 6px">작업을 찾아 클릭하면 상태를 직접 바꾸거나 잘못 반영된 이력을 지울 수 있습니다.</p>
     <div class="row"><input id="edQ" placeholder="시나리오ID · 담당팀 · 보고자 · 작업 검색" style="width:320px">
-      <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="done">완료</option><option value="wait">대기</option><option value="viol">선행위반</option></select></div>
+      <select id="edF"><option value="">전체 상태</option><option value="run">진행</option><option value="done">완료</option><option value="wait">대기</option></select></div>
     <div id="edList" class="scroll" style="max-height:40vh;margin-top:8px"></div>
     <h3 style="margin:20px 0 8px;padding-top:16px;border-top:1px solid var(--line)">일괄 완료</h3>
     <p style="color:var(--ink-3);margin:0 0 6px">이행 도중에 쓰기 시작해서 앞 작업의 보고가 없을 때, 기준 시각까지 계획 종료인데 보고가 없는 작업을 한 번에 '완료'로 처리합니다. 실제 시작·종료 시각은 비워 둡니다(표시: 완료 · 일괄).</p>
@@ -563,25 +563,6 @@ function deriveOne(list) {
       start: ts('start').length ? Math.min(...ts('start')) : null, end: ts('end').length ? Math.max(...ts('end')) : null };
     R[i] = calc(m, L.flatMap(x => by[x.key] || []));
   }
-  // 선행: 열에 시나리오ID가 적혀 있으면 그 작업, O 표시면 계획상 이 작업 시작 전에 끝나는 모든 작업
-  const lastLv = {};
-  const nm = x => x.replace(/\s/g, '').toLowerCase(), lastName = {};
-  for (const d of R) if (lvOf(d)) {
-    const k = d.id.toLowerCase(); if (k && (!lastLv[k] || (d.start ?? 0) >= (lastLv[k].start ?? 0))) lastLv[k] = d;
-    const n = nm(d.task); if (!d.id && n && (!lastName[n] || (d.start ?? 0) >= (lastName[n].start ?? 0))) lastName[n] = d;
-  }
-  for (const d of R) {
-    d.pre = d.pre || '';
-    const refs = (d.pre.match(/[A-Za-z]+-[A-Za-z]+\d+(?:-[A-Za-z]*\d+)*/g) || []).map(x => x.toLowerCase());
-    // 단계 ID(Level 행)를 가리키면 그 단계의 마지막 Level 행(종료 표시) 완료를 기다리고, 그 외에는 해당 ID와 하위 작업 전부
-    d.preds = refs.length ? R.filter(p => p.id.toLowerCase() !== d.id.toLowerCase() && !under(d.id, p.id) && refs.some(r => lastLv[r] ? p === lastLv[r] : p.id.toLowerCase() === r || p.alias?.includes(r) || under(r, p.id)))
-      : d.pre.split(/[,\n\/]/).some(x => lastName[nm(x)]) ? d.pre.split(/[,\n\/]/).map(x => lastName[nm(x)]).filter(p => p && p !== d && nm(p.task) !== nm(d.task)) // 선행에 Level 1 단계명
-      : /^(o|○|●|◯|y|v|✓|✔)$/i.test(d.pre) && d.start != null ? R.filter(p => p !== d && p.start != null && p.end != null && p.start < d.start && p.end <= d.start) : [];
-    d.blk = d.preds.filter(p => p.status !== 'done');
-    d.viol = d.as != null && d.preds.filter(p => p.ad == null || p.ad > d.as);
-    if (d.viol && !d.viol.length) d.viol = null;
-    d.ready = d.preds.length > 0 && d.status === 'wait' && !d.blk.length;
-  }
   return R;
 }
 /* ---------- 렌더 ---------- */
@@ -624,7 +605,7 @@ function render() {
   const rank = d => d.status === 'wait' ? (d.end != null && d.end < now ? 1 : 3) : d.late ? 2 : 4;
   const R = (rview === 'rep' ? rep : rview === 'plan' ? plan : rep.concat(plan)).sort((a, b) => rank(a) - rank(b) || (a.end ?? Infinity) - (b.end ?? Infinity));
   const sc = d => multi() ? `<td>${esc(d.sch)}</td>` : '';
-  const st = d => d.status !== 'wait' ? tag(d) : `<span class="tag nos">미착수</span>${d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}`;
+  const st = d => d.status !== 'wait' ? tag(d) : '<span class="tag nos">미착수</span>';
   const fm = m => m >= 1440 ? `${Math.floor(m / 1440)}일 ${Math.floor(m % 1440 / 60)}시간` : m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : m + '분';
   const left = d => {
     if (d.end == null) return '';
@@ -736,7 +717,7 @@ function renderGantt(box, all, summary, title) {
     const k = e.target.closest('[data-k]'); if (k) openDetail(k.dataset.k);
   };
 }
-const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.bulk ? ' <span class="tag" title="실제 시각 없이 일괄 완료 처리">일괄</span>' : ''}${d.late ? ' <span class="tag late">지연</span>' : ''}${d.viol ? ' <span class="tag issue">선행위반</span>' : ''}${d.status === 'wait' && d.blk?.length ? ` <span class="tag pre">선행대기 ${d.blk.length}</span>` : ''}${d.ready ? ' <span class="tag ready">착수가능</span>' : ''}`;
+const tag = d => `<span class="tag ${d.status}">${ST[d.status]}</span>${d.bulk ? ' <span class="tag" title="실제 시각 없이 일괄 완료 처리">일괄</span>' : ''}${d.late ? ' <span class="tag late">지연</span>' : ''}`;
 
 // 시나리오 목록: 엑셀 순서, Level 단계(시작/종료 행)는 첫 행에 한 줄로
 function reportRows() { return bySch().flatMap(([, D]) => reportRowsOne(D)) }
@@ -885,7 +866,7 @@ setInterval(() => { if (location.hash === '#batch' && $('#btAuto').checked) load
 function renderEdit() {
   bkInit();
   const q = $('#edQ').value.trim().toLowerCase(), f = $('#edF').value;
-  const L = derive().filter(d => (!f || (f === 'viol' ? d.viol : d.status === f)) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
+  const L = derive().filter(d => (!f || d.status === f) && (!q || [d.id, d.team, d.rep, d.task].join(' ').toLowerCase().includes(q)));
   $('#edList').innerHTML = !S.length ? '' : `<table><tr><th>상태</th>${multi() ? '<th>시나리오</th>' : ''}<th>Level</th><th>시나리오ID</th><th>담당팀 · 보고자</th><th>작업 내용</th><th>계획</th><th>이력</th></tr>
     ${L.slice(0, 200).map(d => `<tr data-k="${esc(d.key)}" style="cursor:pointer"><td>${tag(d)}</td>${multi() ? `<td>${esc(d.sch)}</td>` : ''}<td>${esc(d.level)}</td><td>${esc(d.id)}</td><td>${esc(d.team)} · ${esc(d.rep)}</td><td class="w">${esc(d.task)}</td><td>${hm(d.start)}~${hm(d.end)}</td><td>${d.ev.length}</td></tr>`).join('')}</table>
     ${L.length > 200 ? `<div style="color:var(--ink-3)">${L.length}건 중 200건만 표시 — 검색으로 좁히세요.</div>` : ''}`;
@@ -898,8 +879,6 @@ function openDetail(key, edit) {
       <tr><th>계획</th><td>${mdhm(d.start) || '-'}</td><td>${mdhm(d.end) || '-'}</td></tr>
       <tr><th>실제</th><td>${d.as ? mdhm(d.as) : '-'}</td><td>${d.ad ? mdhm(d.ad) : d.bulk ? '일괄 완료' : d.as ? '진행중' : '-'}</td></tr></table>
     ${edit ? `<div class="row">상태 변경: ${Object.entries(ST).map(([k, v]) => `<button data-set="${k}">${v}</button>`).join('')}</div>` : ''}
-    ${d.preds.length ? `<h4 style="margin:12px 0 4px">선행 작업 (${d.preds.length - d.blk.length}/${d.preds.length} 완료)</h4>
-      <div style="max-height:180px;overflow:auto"><table class="kv"><tr><th>시나리오ID</th><th>담당팀 · 보고자</th><th>상태</th></tr>${d.preds.map(p => `<tr><td><b>${esc(p.id || p.task)}</b></td><td>${esc(p.team)} · ${esc(p.rep)}</td><td>${tag(p)}${d.viol && d.viol.includes(p) ? ' <span class="tag issue">착수 전 미완료</span>' : ''}</td></tr>`).join('')}</table></div>` : ''}
     <h4 style="margin:12px 0 4px">이력</h4>
     ${d.ev.length ? `<div style="max-height:220px;overflow:auto"><table class="kv"><tr><th>시각</th><th>상태</th><th>내용</th>${edit ? '<th></th>' : ''}</tr>${d.ev.map(e => `<tr><td style="white-space:nowrap">${mdhm(e.t)}</td><td><span class="tag ${stOf(e.s)}">${ST[stOf(e.s)]}</span></td><td>${esc(e.txt)}</td>${edit ? `<td><button data-del="${e.id}">삭제</button></td>` : ''}</tr>`).join('')}</table></div>` : '<div style="color:var(--ink-3)">없음</div>'}`;
   $('#dlgBody').onclick = async ev => {
@@ -947,9 +926,7 @@ $('#apply').onclick = async () => {
   const { ev, bad } = parseChat($('#chat').value);
   const { added } = await sendEvents(ev);
   $('#result').textContent = `반영 ${added}건 · 중복 ${ev.length - added}건 · 미처리 ${bad.length}건`;
-  const D = derive(true), keys = new Set(ev.filter(e => e.s !== 'wait').map(e => e.k));
-  const warn = D.filter(d => (keys.has(d.key) || d.keys?.some(k => keys.has(k))) && d.viol).map(d => `⚠ 선행위반: ${d.id || d.task} (${d.team} ${d.rep}) 착수 시점에 선행 미완료 ${d.viol.length}건 — ${d.viol.slice(0, 3).map(p => p.id || p.task).join(', ')}${d.viol.length > 3 ? ' 외' : ''}`);
-  $('#unmatched').innerHTML = warn.map(w => `<b style="color:var(--red)">${esc(w)}</b>`).concat(bad.map(esc)).join('\n');
+  $('#unmatched').innerHTML = bad.map(esc).join('\n');
   if (added) $('#chat').value = '';
 };
 $('#running').onclick = e => { const el = e.target.closest('[data-k]'); if (el) openDetail(el.dataset.k) };
