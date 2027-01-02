@@ -546,15 +546,17 @@ function deriveOne(list) {
   };
   // 같은 작업의 시작 행(-1)과 종료 행(-2): ID 끝 번호만 다르고 작업 내용·담당팀이 같으면 한 작업으로 합침
   // (보고는 어느 행에 들어와도 됨: -1 에 시작, -2 에 완료). 표시 ID 는 'SMain-MIG00-T01-1~2'
-  const R = [], pairs = new Map(), tn = x => String(x || '').replace(/\s/g, '').toLowerCase();
+  // T04-1~8 처럼 번호가 여럿이어도 작업 내용이 같은 행끼리, 엑셀 순서대로 두 행씩 짝 (MOTP 1·2, EVIS 3·4 …)
+  const R = [], grp = new Map(), open = new Map(), tn = x => String(x || '').replace(/\s/g, '').toLowerCase();
   for (const s of list) {
     const k = !lvOf(s) && /-\d+$/.test(s.id) ? s.sch + '|' + s.id.replace(/-\d+$/, '').toLowerCase() + '|' + tn(s.task) + '|' + s.team : null;
-    if (k && pairs.has(k)) { pairs.get(k).push(s); continue }
-    if (k) pairs.set(k, [s]);
+    const g = k && open.get(k);
+    if (g) { g.push(s); open.delete(k); continue }
+    const L = [s]; grp.set(s, L); if (k) open.set(k, L);
     R.push(s);
   }
   for (let i = 0; i < R.length; i++) {
-    const s = R[i], k = !lvOf(s) && /-\d+$/.test(s.id) ? s.sch + '|' + s.id.replace(/-\d+$/, '').toLowerCase() + '|' + tn(s.task) + '|' + s.team : null, L = k ? pairs.get(k) : [s];
+    const s = R[i], L = grp.get(s);
     if (L.length < 2) { R[i] = calc(s, [...(by[s.key] || [])]); continue }
     const ts = f => L.map(x => x[f]).filter(v => v != null);
     const m = { ...s, id: s.id + '~' + L.at(-1).id.match(/\d+$/)[0], alias: L.map(x => x.id.toLowerCase()), keys: L.map(x => x.key), pre: L.map(x => x.pre).find(Boolean) || '',
